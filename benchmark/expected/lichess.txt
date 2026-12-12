@@ -180,8 +180,8 @@ GET /api/player/autocomplete  lib/src/model/user/user_repository.dart:151  # cli
 GET /api/user/{id}/rating-history  lib/src/model/user/user_repository.dart:161
 
 # lib/src/network/aggregator.dart
-GET /api/mobile/home  lib/src/network/aggregator.dart:14  # batch (aggregated target; sent at :155)
-GET /api/mobile/watch  lib/src/network/aggregator.dart:15  # batch (aggregated target; sent at :155)
+GET /api/mobile/home  lib/src/network/aggregator.dart:155  # batch (aggregated target; sent at :155)
+GET /api/mobile/watch  lib/src/network/aggregator.dart:155  # batch (aggregated target; sent at :155)
 
 # lib/src/network/connectivity.dart
 HEAD https://www.gstatic.com/generate_204  lib/src/network/connectivity.dart:288  # external (internetCheckUris[0])
@@ -216,7 +216,7 @@ GET /import/master/{id}/{name}  lib/src/view/explorer/opening_explorer_widgets.d
 # lib/src/network/http.dart:74  lichessUri('/').host  — host extraction, no request
 # lib/src/network/http.dart:353  client.send(Request('GET', url))  — inside downloadFile wrapper
 # lib/src/network/http.dart:645,768,875,960  Request/AbortableRequest(...)  — inside client wrappers
-# lib/src/network/aggregator.dart:81,91,101,155  client.readJson/readJsonList/readNdJsonList(url/group.key)  — inside aggregator wrapper (targets labelled at :14/:15)
+# lib/src/network/aggregator.dart:81,91,101,155  client.readJson/readJsonList/readNdJsonList(url/group.key)  — inside aggregator wrapper (targets labelled at the :155 send site)
 # lib/src/model/auth/auth_repository.dart:69  lichessUri('/oauth')  — OAuth authorize endpoint opened in system browser via flutter_appauth
 # lib/src/model/auth/auth_repository.dart:70  lichessUri('/api/token')  — OAuth token endpoint handed to flutter_appauth (native code exchange, not a Dart HTTP sink)
 # lib/src/model/puzzle/puzzle_controller.dart:403  lichessUri('/training/{id}')  — PGN Site header string

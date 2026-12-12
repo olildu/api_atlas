@@ -1,13 +1,36 @@
 {
   "operations": [
-    {"method": "GET", "path": "/users/{id}", "file": "lib/user_api.dart", "line": 10, "confidence": "resolved"},
-    {"method": "POST", "path": "/orders", "file": "lib/user_api.dart", "line": 15, "confidence": "resolved"},
-    {"method": "GET", "path": "/status", "file": "lib/user_api.dart", "line": 19, "confidence": "resolved"}
-  ],
-  "later": [
-    {"method": "GET", "path": "/users/{id}", "baseUrl": "https://api.example.com", "file": "lib/user_api.dart", "line": 10, "confidence": "resolved"},
-    {"method": "POST", "path": "/orders", "baseUrl": "https://api.example.com", "file": "lib/user_api.dart", "line": 15, "confidence": "resolved"},
-    {"method": "GET", "path": "/status", "baseUrl": "https://api.example.com", "file": "lib/user_api.dart", "line": 19, "confidence": "resolved"},
-    {"method": "DELETE", "path": "/orders/{orderId}", "baseUrl": "https://api.example.com", "file": "lib/user_api.dart", "line": 24, "confidence": "resolved"}
+    {
+      "method": "GET",
+      "path": "/users/{id}",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_api.dart",
+      "line": 10,
+      "confidence": "resolved"
+    },
+    {
+      "method": "POST",
+      "path": "/orders",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_api.dart",
+      "line": 15,
+      "confidence": "resolved"
+    },
+    {
+      "method": "GET",
+      "path": "/status",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_api.dart",
+      "line": 19,
+      "confidence": "resolved"
+    },
+    {
+      "method": "DELETE",
+      "path": "/orders/{orderId}",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_api.dart",
+      "line": 24,
+      "confidence": "resolved"
+    }
   ]
 }

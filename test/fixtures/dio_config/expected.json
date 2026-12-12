@@ -1,0 +1,7 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/thumbs/{id}", "baseUrl": "https://media.example.com", "file": "lib/clients.dart", "line": 13, "confidence": "resolved"},
+    {"method": "GET", "path": "/search", "baseUrl": "https://search.example.com", "file": "lib/clients.dart", "line": 16, "confidence": "resolved"},
+    {"method": "POST", "path": "/items/{id}/archive", "baseUrl": "https://api.example.com", "file": "lib/clients.dart", "line": 18, "confidence": "resolved"}
+  ]
+}

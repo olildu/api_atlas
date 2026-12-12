@@ -1,0 +1,6 @@
+[
+  {"method": "GET", "path": "/feeds/{feedId}/items", "file": "lib/feed_repository.dart", "line": 8, "confidence": "resolved", "via": ["FeedApi.items"]},
+  {"method": "GET", "path": "/health", "baseUrl": "https://status.example.com", "file": "lib/feed_repository.dart", "line": 10, "confidence": "resolved", "via": ["FeedApi.health"]},
+  {"method": "PUT", "path": "/feeds/{feedId}/items/{itemId}", "file": "lib/feed_repository.dart", "line": 12, "confidence": "resolved", "via": ["FeedApi.updateItem"]},
+  {"method": "PATCH", "path": "/feeds/{feedId}", "file": "lib/feed_repository.dart", "line": 14, "confidence": "resolved", "via": ["FeedApi.rename"]}
+]

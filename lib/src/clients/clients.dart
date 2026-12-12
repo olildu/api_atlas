@@ -2,7 +2,15 @@ import 'package:analyzer/dart/element/element.dart';
 
 /// A client API that actually sends a request.
 class ClientCall {
-  const ClientCall({required this.client, required this.urlParam, this.methodParam, this.method});
+  const ClientCall({
+    required this.client,
+    required this.urlParam,
+    this.methodParam,
+    this.method,
+    this.urlField,
+    this.methodField,
+    this.defaultMethod,
+  });
 
   /// `http`, `dio` or `dart:io`.
   final String client;
@@ -15,6 +23,17 @@ class ClientCall {
   final String? methodParam;
 
   final String? method;
+
+  /// Set when the URL is a field of an options object, as in Dio's
+  /// `fetch(RequestOptions(path: ...))`.
+  final String? urlField;
+
+  /// Set when the method is a field of an options object, as in
+  /// `request(path, options: Options(method: 'PUT'))`.
+  final String? methodField;
+
+  /// The method used when [methodParam] isn't passed.
+  final String? defaultMethod;
 }
 
 const _verbs = {'get', 'post', 'put', 'patch', 'delete', 'head'};
@@ -50,14 +69,33 @@ bool _isHttpRequest(InterfaceElement type) => type.allSupertypes.any(
 );
 
 ClientCall? _dio(ExecutableElement callee) {
+  if (!(callee.enclosingElement?.name ?? '').startsWith('Dio')) return null;
   final name = callee.name ?? '';
   if (_verbs.contains(name)) return ClientCall(client: 'dio', urlParam: 'path', method: name.toUpperCase());
-  if (name.endsWith('Uri')) {
-    final verb = name.substring(0, name.length - 3);
-    if (_verbs.contains(verb)) return ClientCall(client: 'dio', urlParam: 'uri', method: verb.toUpperCase());
-  }
-  return null;
+  return switch (name) {
+    'request' => _dioRequest('url'),
+    'requestUri' => _dioRequest('uri'),
+    'fetch' => const ClientCall(
+      client: 'dio',
+      urlParam: 'requestOptions',
+      urlField: 'path',
+      methodParam: 'requestOptions',
+      methodField: 'method',
+      defaultMethod: 'GET',
+    ),
+    'download' => const ClientCall(client: 'dio', urlParam: 'urlPath', method: 'GET'),
+    'downloadUri' => const ClientCall(client: 'dio', urlParam: 'uri', method: 'GET'),
+    _ when name.endsWith('Uri') && _verbs.contains(name.substring(0, name.length - 3)) => ClientCall(
+      client: 'dio',
+      urlParam: 'uri',
+      method: name.substring(0, name.length - 3).toUpperCase(),
+    ),
+    _ => null,
+  };
 }
+
+ClientCall _dioRequest(String urlParam) =>
+    ClientCall(client: 'dio', urlParam: urlParam, methodParam: 'options', methodField: 'method', defaultMethod: 'GET');
 
 ClientCall? _dartIo(ExecutableElement callee) {
   if (callee.enclosingElement?.name != 'HttpClient') return null;

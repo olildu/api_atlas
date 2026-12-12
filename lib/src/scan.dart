@@ -102,9 +102,15 @@ List<String> _analyzedFiles(AnalysisContextCollection collection, Workspace work
   return [
     for (final context in collection.contexts)
       for (final file in context.contextRoot.analyzedFiles())
-        if (file.endsWith('.dart') && !file.endsWith('.freezed.dart') && !isExcluded(file)) file,
+        if (file.endsWith('.dart') && !file.endsWith('.freezed.dart') && !isExcluded(file) && !_isRetrofitOutput(file))
+          file,
   ];
 }
+
+/// Retrofit's generated clients only repeat what the annotated interface
+/// already says, through `fetch` calls we can't follow.
+bool _isRetrofitOutput(String file) =>
+    file.endsWith('.g.dart') && File(file).readAsStringSync().contains('RetrofitGenerator');
 
 bool Function(Element) _workspaceMatcher(Workspace workspace) {
   final names = {for (final pkg in workspace.packages) pkg.name};

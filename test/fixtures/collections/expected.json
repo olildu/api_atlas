@@ -1,0 +1,10 @@
+{
+  "operations": [
+    {"method": "HEAD", "path": "/ping", "baseUrl": "https://status.example.com", "file": "lib/health_checks.dart", "line": 20, "confidence": "resolved"},
+    {"method": "HEAD", "path": "/favicon.ico", "baseUrl": "https://cdn.example.com", "file": "lib/health_checks.dart", "line": 20, "confidence": "resolved"},
+    {"method": "GET", "path": "/reports/daily", "baseUrl": "https://api.example.com", "file": "lib/health_checks.dart", "line": 26, "confidence": "resolved"},
+    {"method": "GET", "path": "/reports/weekly", "baseUrl": "https://api.example.com", "file": "lib/health_checks.dart", "line": 26, "confidence": "resolved"},
+    {"method": "GET", "path": "/reports/daily", "baseUrl": "https://api.example.com", "file": "lib/health_checks.dart", "line": 32, "confidence": "resolved"},
+    {"method": "GET", "path": "/reports/weekly", "baseUrl": "https://api.example.com", "file": "lib/health_checks.dart", "line": 32, "confidence": "resolved"}
+  ]
+}

@@ -10,13 +10,17 @@ import 'template.dart';
 /// Anything defined in another file of the workspace becomes a [VarRef] or
 /// [Call] for the solver to fill in, so this never needs another file's AST.
 class Evaluator {
-  Evaluator({required this.isWorkspace, required this.locals, this.onReference});
+  Evaluator({required this.isWorkspace, required this.locals, this.iterated = const {}, this.onReference});
 
   /// Whether an element is declared in a scanned package.
   final bool Function(Element element) isWorkspace;
 
-  /// Initializers of local variables in the current file.
+  /// Initializers of variables declared in the current file.
   final Map<Element, Expression> locals;
+
+  /// Loop variables and closure parameters, mapped to the collection they
+  /// walk through. Each becomes one alternative per element.
+  final Map<Element, Expression> iterated;
 
   /// Called for each workspace element a template refers to by id.
   final void Function(Element element)? onReference;
@@ -55,6 +59,7 @@ class Evaluator {
     PropertyAccess() => _member(e.target, e.propertyName.name) ?? _reference(e.propertyName.element, e),
     InstanceCreationExpression() => _creation(e),
     MethodInvocation() => _invocation(e),
+    CascadeExpression() => _cascade(e),
     AsExpression(:final expression) => eval(expression),
     _ => null,
   };
@@ -114,6 +119,7 @@ class Evaluator {
   }
 
   Template? _reference(Element? element, Expression e) {
+    if (iterated[element] case final collection?) return _elements(collection);
     switch (element) {
       case null:
         return null;
@@ -145,18 +151,123 @@ class Evaluator {
   }
 
   /// `uri.path`, `uri.toString()` and the like keep the underlying value.
+  /// `entry.key` on a loop over `map.entries` is each key of the map.
   Template? _member(Expression? target, String name) {
-    if (target == null || !_passThrough.contains(name)) return null;
+    if (target == null) return null;
+    if ((name == 'key' || name == 'value') && target is SimpleIdentifier) {
+      if (iterated[target.element] case PrefixedIdentifier(
+        :final prefix,
+        identifier: SimpleIdentifier(name: 'entries'),
+      )) {
+        return _elements(prefix, name == 'key' ? _Pick.key : _Pick.value);
+      }
+    }
+    if (!_passThrough.contains(name)) return null;
     return eval(target);
+  }
+
+  /// Every element of a collection literal, reached directly or through a
+  /// variable, `.keys`, `.values`, `.toList()` or a wrapping constructor such
+  /// as `List.unmodifiable([...])`. Elements we can't follow become holes so
+  /// the call is still reported.
+  Template? _elements(Expression collection, [_Pick pick = _Pick.key]) {
+    if (_depth > 8) return null;
+    _depth++;
+    try {
+      return switch (collection.unParenthesized) {
+        PrefixedIdentifier(:final prefix, identifier: SimpleIdentifier(:final name)) when _views.containsKey(name) =>
+          _elements(prefix, _views[name]!),
+        PropertyAccess(:final target?, propertyName: SimpleIdentifier(:final name)) when _views.containsKey(name) =>
+          _elements(target, _views[name]!),
+        MethodInvocation(:final target?, methodName: SimpleIdentifier(name: 'toList' || 'toSet' || 'unlock')) =>
+          _elements(target, pick),
+        ListLiteral(:final elements) || SetOrMapLiteral(:final elements) => _literalElements(elements, pick),
+        InstanceCreationExpression(:final argumentList) => switch (argumentList.arguments.firstOrNull) {
+          final first? => _elements(first.argumentExpression, pick),
+          null => null,
+        },
+        SimpleIdentifier(:final element) || PrefixedIdentifier(:final element) => switch (_initializerOf(element)) {
+          final initializer? => _elements(initializer, pick),
+          null => null,
+        },
+        _ => null,
+      };
+    } finally {
+      _depth--;
+    }
+  }
+
+  static const _views = {'keys': _Pick.key, 'values': _Pick.value};
+
+  Template? _literalElements(List<CollectionElement> elements, _Pick pick) {
+    final values = [
+      for (final element in elements)
+        switch (element) {
+          MapLiteralEntry(:final key, :final value) => evalOrHole(pick == _Pick.value ? value : key),
+          Expression() => evalOrHole(element),
+          _ => null,
+        },
+    ].nonNulls;
+    return values.isEmpty ? null : Template.oneOf(values);
+  }
+
+  Expression? _initializerOf(Element? element) {
+    final variable = element is PropertyAccessorElement ? element.variable : element;
+    return variable == null ? null : locals[variable];
   }
 
   static const _passThrough = {'path', 'url', 'uri', 'toString'};
 
   Template? _creation(InstanceCreationExpression e) {
     final ctor = e.constructorName.element;
-    if (ctor == null || !_isUri(ctor.enclosingElement)) return null;
-    return _uri(ctor.name ?? 'new', e.argumentList);
+    if (ctor == null) return null;
+    if (_isUri(ctor.enclosingElement)) return _uri(ctor.name ?? 'new', e.argumentList);
+    if (_isDio(ctor.enclosingElement)) return _dioBaseUrl(e);
+    return null;
   }
+
+  /// A Dio client stands for its base URL, so calls on it can be prefixed:
+  /// `Dio(BaseOptions(baseUrl: x))` and `BaseOptions(baseUrl: x)` give `x`.
+  Template? _dioBaseUrl(InstanceCreationExpression e) {
+    final args = e.argumentList.arguments;
+    final options = switch (e.constructorName.type.name.lexeme) {
+      'Dio' => args.where((a) => a is! NamedArgument).firstOrNull?.argumentExpression,
+      'BaseOptions' || 'RequestOptions' => _named(args, 'baseUrl'),
+      _ => null,
+    };
+    return eval(options);
+  }
+
+  /// `Dio()..options.baseUrl = x` gives `x`; other cascades keep the target.
+  Template? _cascade(CascadeExpression e) {
+    for (final section in e.cascadeSections) {
+      if (section case AssignmentExpression(
+        leftHandSide: PropertyAccess(propertyName: SimpleIdentifier(name: 'baseUrl')),
+        :final rightHandSide,
+      )) {
+        return eval(rightHandSide);
+      }
+    }
+    return eval(e.target);
+  }
+
+  /// The value of [field] in an options object created inline, such as
+  /// `Options(method: 'PUT')`. [absent] is returned when the object is created
+  /// without that field; anything other than an inline creation is a hole.
+  Template? field(Expression options, String field, {String? absent}) {
+    final e = options.unParenthesized;
+    if (e is! InstanceCreationExpression) return Template.hole(holeName(options), opaque: true);
+    final value = _named(e.argumentList.arguments, field);
+    if (value == null) return absent == null ? null : Template.text(absent);
+    return evalOrHole(value);
+  }
+
+  Expression? _named(List<Argument> args, String name) => [
+    for (final a in args)
+      if (a is NamedArgument && a.name.lexeme == name) a.argumentExpression,
+  ].firstOrNull;
+
+  bool _isDio(Element? type) => type?.library?.uri.toString().startsWith('package:dio/') ?? false;
 
   Template? _invocation(MethodInvocation e) {
     final callee = e.methodName.element;
@@ -218,6 +329,8 @@ class Evaluator {
       if (a.correspondingParameter case final p?) idOf(p): evalOrHole(a.argumentExpression),
   };
 }
+
+enum _Pick { key, value }
 
 /// A readable name for a runtime value: `user.id` gives `id`.
 String holeName(Expression e) {

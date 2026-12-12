@@ -1,0 +1,59 @@
+{
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/users",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_repository.dart",
+      "line": 8,
+      "confidence": "resolved",
+      "via": [
+        "UserApi.listUsers"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/users/{id}",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_repository.dart",
+      "line": 12,
+      "confidence": "resolved",
+      "via": [
+        "UserApi.getUser"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/users",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_repository.dart",
+      "line": 14,
+      "confidence": "resolved",
+      "via": [
+        "UserApi.createUser"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/users/{userId}/sessions/{session}",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_repository.dart",
+      "line": 17,
+      "confidence": "resolved",
+      "via": [
+        "UserApi.endSession"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/me",
+      "baseUrl": "https://api.example.com",
+      "file": "lib/user_repository.dart",
+      "line": 10,
+      "confidence": "resolved",
+      "via": [
+        "UserApi.me"
+      ]
+    }
+  ]
+}

@@ -35,13 +35,14 @@ class CallSite {
   final int line;
   final int column;
 
-  /// Set when [callee] is a client API.
+  /// Set when [callee] is a client API. Its URL, method and the client's
+  /// base URL are then in [args] under [urlKey], [methodKey] and [baseKey].
   final ClientCall? client;
-
-  /// Parameter ids of the client API, set alongside [client].
-  String? urlParamId;
-  String? methodParamId;
 }
+
+const urlKey = '#url';
+const methodKey = '#method';
+const baseKey = '#base';
 
 /// A function that sends whatever URL its caller gives it, directly or
 /// through other wrappers.

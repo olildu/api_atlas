@@ -73,19 +73,21 @@ class Solver {
   _Request? _request(CallSite site) {
     final env = {for (final MapEntry(:key, :value) in site.args.entries) key: resolve(value)};
     if (site.client case final client?) {
-      final urlParam = site.urlParamId;
-      if (urlParam == null) return null;
-      final method = switch ((client.method, site.methodParamId)) {
-        (final fixed?, _) => Template.text(fixed),
-        (_, final param?) => env[param] ?? Template.hole('method', opaque: true),
-        _ => null,
+      final method = switch ((client.method, env[methodKey], client.defaultMethod)) {
+        (final fixed?, _, _) => Template.text(fixed),
+        (_, final passed?, _) => passed,
+        (_, _, final fallback?) => Template.text(fallback),
+        _ => Template.hole('method', opaque: true),
       };
+      final url = env[urlKey] ?? Template.hole('url', opaque: true);
+      final base = env[baseKey];
+      final knownBase = base != null && base.parts.any((p) => p is Text);
       return _Request(
-        url: env[urlParam] ?? Template.hole('url', opaque: true),
+        url: !knownBase || _isAbsolute(url) ? url : base + url,
         method: method,
         client: client.client,
         via: const [],
-        urlSource: site.sources[urlParam],
+        urlSource: site.sources[urlKey],
       );
     }
     final wrapper = wrappers[site.callee];
@@ -147,7 +149,6 @@ class Solver {
       for (final alternative in request.url.alternatives()) {
         final url = alternative.closed();
         final (:baseUrl, :path) = _splitUrl(url);
-        if (path.contains('://')) continue;
         final unresolved = method == '?' || url.isOpaque || !_hasLiteralPath(path);
         yield Operation(
           method: method,
@@ -175,6 +176,10 @@ class _Request {
   final String? urlSource;
 }
 
+bool _isAbsolute(Template url) => url.parts.firstOrNull is Text && _absolute.hasMatch((url.parts.first as Text).value);
+
+final _scheme = RegExp(r'[a-z][a-z0-9+.-]*://', caseSensitive: false);
+
 final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: false);
 
 /// Splits `https://api.example.com/users?x=1` into base URL and path, and
@@ -183,6 +188,12 @@ final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: 
 ({String? baseUrl, String path}) _splitUrl(Template url) {
   String? baseUrl;
   var rest = url.render();
+  // A base URL followed by an absolute one: the absolute URL wins, as in Dio.
+  final nested = _scheme.allMatches(rest).lastOrNull;
+  if (nested != null && nested.start > 0) {
+    rest = rest.substring(nested.start);
+    url = Template.text(rest);
+  }
   if (_absolute.firstMatch(rest) case final match?) {
     baseUrl = match.group(1);
     rest = match.group(2)!;

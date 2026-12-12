@@ -85,7 +85,8 @@ class _Expected {
       file = json['file'] as String,
       line = json['line'] as int,
       confidence = Confidence.values.byName(json['confidence'] as String),
-      via = (json['via'] as List?)?.cast<String>();
+      via = (json['via'] as List?)?.cast<String>(),
+      baseUrl = json['baseUrl'] as String?;
 
   final String method;
 
@@ -99,13 +100,17 @@ class _Expected {
   /// Checked only when given.
   final List<String>? via;
 
+  /// Checked only when given.
+  final String? baseUrl;
+
   bool matches(Operation o) =>
       o.method == method &&
       (path == null || o.path == path) &&
       o.location.path == file &&
       o.location.line == line &&
       o.confidence == confidence &&
-      (via == null || _sameList(o.via, via!));
+      (via == null || _sameList(o.via, via!)) &&
+      (baseUrl == null || o.baseUrl == baseUrl);
 
   @override
   String toString() => [
@@ -113,5 +118,6 @@ class _Expected {
     '$file:$line',
     confidence.name,
     if (via != null) 'via ${via!.join(' > ')}',
+    if (baseUrl != null) 'base $baseUrl',
   ].join('  ');
 }

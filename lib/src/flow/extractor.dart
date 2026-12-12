@@ -12,12 +12,13 @@ import 'template.dart';
 
 /// Reduces a resolved file to [FileFacts]. The AST can be dropped afterwards.
 FileFacts extractFacts(ResolvedUnitResult unit, {required bool Function(Element) isWorkspace}) {
-  final locals = <Element, Expression>{};
-  unit.unit.accept(_LocalCollector(locals));
+  final collector = _LocalCollector();
+  unit.unit.accept(collector);
   final facts = FileFacts();
   final evaluator = Evaluator(
     isWorkspace: isWorkspace,
-    locals: locals,
+    locals: collector.locals,
+    iterated: collector.iterated,
     onReference: (element) {
       if (declaringFile(element) case final file?) facts.references.add(file);
     },
@@ -28,16 +29,39 @@ FileFacts extractFacts(ResolvedUnitResult unit, {required bool Function(Element)
 }
 
 class _LocalCollector extends RecursiveAstVisitor<void> {
-  _LocalCollector(this.locals);
+  /// Initializers of local variables, and of top-level variables and fields
+  /// declared in this file.
+  final locals = <Element, Expression>{};
 
-  final Map<Element, Expression> locals;
+  /// Loop variables and closure parameters, mapped to the collection they
+  /// walk through.
+  final iterated = <Element, Expression>{};
+
+  static const _elementCallbacks = {'map', 'forEach', 'expand', 'where', 'any', 'every', 'firstWhere', 'lastWhere'};
 
   @override
   void visitVariableDeclaration(VariableDeclaration node) {
     final element = node.declaredFragment?.element;
     final initializer = node.initializer;
-    if (element is LocalVariableElement && initializer != null) locals[element] = initializer;
+    if (element != null && initializer != null) locals[element] = initializer;
     super.visitVariableDeclaration(node);
+  }
+
+  @override
+  void visitForEachPartsWithDeclaration(ForEachPartsWithDeclaration node) {
+    if (node.loopVariable.declaredFragment?.element case final variable?) iterated[variable] = node.iterable;
+    super.visitForEachPartsWithDeclaration(node);
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    final target = node.target;
+    final callback = node.argumentList.arguments.firstOrNull?.argumentExpression;
+    if (target != null && _elementCallbacks.contains(node.methodName.name) && callback is FunctionExpression) {
+      final parameter = callback.parameters?.parameters.firstOrNull?.declaredFragment?.element;
+      if (parameter != null) iterated[parameter] = target;
+    }
+    super.visitMethodInvocation(node);
   }
 }
 
@@ -103,9 +127,47 @@ class _Extractor extends RecursiveAstVisitor<void> {
     super.visitVariableDeclaration(node);
   }
 
+  /// `ApiClient() : _dio = Dio(BaseOptions(baseUrl: ...))`. With several
+  /// constructors, each value is kept as an alternative.
+  @override
+  void visitConstructorFieldInitializer(ConstructorFieldInitializer node) {
+    final field = node.fieldName.element;
+    final value = evaluator.eval(node.expression);
+    if (field is PropertyInducingElement && value != null && !value.isOpaque) {
+      final id = idOf(field);
+      final existing = facts.variables[id];
+      facts.variables[id] = existing == null ? value : Template.oneOf([existing, value]);
+    }
+    super.visitConstructorFieldInitializer(node);
+  }
+
+  /// `dio.options.baseUrl = ...` on a field or top-level variable sets the base
+  /// URL its calls use.
+  @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    final left = node.leftHandSide;
+    if (left is PropertyAccess && left.propertyName.name == 'baseUrl') {
+      final options = left.target;
+      final owner = switch (options) {
+        PrefixedIdentifier(:final prefix, identifier: SimpleIdentifier(name: 'options')) => prefix.element,
+        PropertyAccess(:final target, propertyName: SimpleIdentifier(name: 'options')) => switch (target) {
+          SimpleIdentifier(:final element) => element,
+          _ => null,
+        },
+        _ => null,
+      };
+      final variable = owner is PropertyAccessorElement ? owner.variable : owner;
+      final value = evaluator.eval(node.rightHandSide);
+      if (variable is PropertyInducingElement && value != null && !value.isOpaque) {
+        facts.variables[idOf(variable)] = value;
+      }
+    }
+    super.visitAssignmentExpression(node);
+  }
+
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    _call(node, node.methodName.element, node.argumentList);
+    _call(node, node.methodName.element, node.argumentList, receiver: node.target);
     super.visitMethodInvocation(node);
   }
 
@@ -115,20 +177,24 @@ class _Extractor extends RecursiveAstVisitor<void> {
     super.visitInstanceCreationExpression(node);
   }
 
-  void _call(AstNode node, Element? element, ArgumentList arguments) {
-    if (element is! ExecutableElement || arguments.arguments.isEmpty) return;
+  void _call(AstNode node, Element? element, ArgumentList arguments, {Expression? receiver}) {
+    if (element is! ExecutableElement) return;
     final client = clientCallFor(element);
     final inWorkspace = isWorkspace(element);
     if (client == null && !inWorkspace) return;
 
     final args = <String, Template>{};
     final sources = <String, String>{};
-    for (final argument in arguments.arguments) {
-      final parameter = argument.correspondingParameter;
-      if (parameter == null) continue;
-      final id = idOf(parameter);
-      args[id] = evaluator.evalOrHole(argument.argumentExpression);
-      sources[id] = argument.argumentExpression.toSource();
+    if (client != null) {
+      _clientArgs(client, arguments, receiver, args, sources);
+    } else {
+      for (final argument in arguments.arguments) {
+        final parameter = argument.correspondingParameter;
+        if (parameter == null) continue;
+        final id = idOf(parameter);
+        args[id] = evaluator.evalOrHole(argument.argumentExpression);
+        sources[id] = argument.argumentExpression.toSource();
+      }
     }
     if (inWorkspace) {
       if (declaringFile(element) case final file?) facts.references.add(file);
@@ -147,16 +213,38 @@ class _Extractor extends RecursiveAstVisitor<void> {
       column: location.columnNumber,
       client: client,
     );
-    if (client != null) {
-      String? param(String? name) => [
-        for (final p in element.formalParameters)
-          if (p.name == name) idOf(p),
-      ].firstOrNull;
-      site
-        ..urlParamId = param(client.urlParam)
-        ..methodParamId = param(client.methodParam);
-    }
     facts.calls.add(site);
+  }
+
+  void _clientArgs(
+    ClientCall client,
+    ArgumentList arguments,
+    Expression? receiver,
+    Map<String, Template> args,
+    Map<String, String> sources,
+  ) {
+    Expression? argument(String? name) => [
+      for (final a in arguments.arguments)
+        if (name != null && a.correspondingParameter?.name == name) a.argumentExpression,
+    ].firstOrNull;
+
+    final url = argument(client.urlParam);
+    if (url == null) return;
+    args[urlKey] = client.urlField == null
+        ? evaluator.evalOrHole(url)
+        : evaluator.field(url, client.urlField!) ?? Template.hole(holeName(url), opaque: true);
+    sources[urlKey] = url.toSource();
+
+    final method = argument(client.methodParam);
+    final methodValue = switch ((method, client.methodField)) {
+      (null, _) => null,
+      (final m?, null) => evaluator.evalOrHole(m),
+      (final m?, final field?) => evaluator.field(m, field, absent: client.defaultMethod),
+    };
+    if (methodValue != null) args[methodKey] = methodValue;
+
+    final base = (client.urlField == null ? null : evaluator.field(url, 'baseUrl')) ?? evaluator.eval(receiver);
+    if (client.client == 'dio' && base != null && !base.isOpaque) args[baseKey] = base;
   }
 }
 
