@@ -122,9 +122,12 @@ String renderCheckMarkdown(ContractReport report) {
   return buffer.toString();
 }
 
-String renderCheckJson(ContractReport report, {required String spec}) {
+String renderCheckJson(ContractReport report, {required String spec}) =>
+    '${const JsonEncoder.withIndent('  ').convert(checkJson(report, spec: spec))}\n';
+
+Map<String, Object?> checkJson(ContractReport report, {required String spec}) {
   List<Object?> operations(List<Operation> ops) => [for (final op in ops) op.toJson()];
-  final json = {
+  return {
     'schema': checkSchemaVersion,
     'root': report.root,
     'spec': spec,
@@ -138,7 +141,6 @@ String renderCheckJson(ContractReport report, {required String spec}) {
     'unchecked': operations(report.unchecked),
     'external': operations(report.external),
   };
-  return '${const JsonEncoder.withIndent('  ').convert(json)}\n';
 }
 
 String _flat(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();

@@ -1,0 +1,46 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type Query {
+  me: Viewer
+  users(first: Int): [User!]!
+  products(ids: [ID!]!): [Product!]!
+  stores(ids: [ID!]!): [Store!]!
+  ping: String
+  orders: [Order!]!
+}
+
+union Viewer = User | Guest
+
+type Mutation {
+  renameUser(name: String!): User
+  like(id: ID!): Product
+  unlike(id: ID!): Boolean
+}
+
+interface Node {
+  id: ID!
+}
+
+type User implements Node {
+  id: ID!
+  name: String
+}
+
+type Guest {
+  token: String
+}
+
+type Product implements Node {
+  id: ID!
+}
+
+type Store implements Node {
+  id: ID!
+}
+
+type Order implements Node {
+  id: ID!
+}

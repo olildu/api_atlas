@@ -84,7 +84,7 @@ Future<Inventory> scan(Workspace workspace) async {
   }
 
   final operations = solver
-      .operations(relative: (file) => p.relative(file, from: workspace.root))
+      .operations(relative: (file) => _displayPath(file, workspace))
       .where((o) => !_excludedHost(o, workspace.config.excludeHosts))
       .toList();
   return Inventory(
@@ -98,6 +98,18 @@ Future<Inventory> scan(Workspace workspace) async {
       elapsed: stopwatch.elapsed,
     ),
   );
+}
+
+/// A file of the scanned project, relative to its root. A file of a package
+/// from the pub cache is shown by its `package:` URI instead, which doesn't
+/// change with the cache folder or the git revision.
+String _displayPath(String file, Workspace workspace) {
+  for (final pkg in workspace.packages) {
+    if (pkg.packagesFile != null && p.isWithin(pkg.libDir, file)) {
+      return 'package:${pkg.name}/${p.posix.joinAll(p.split(p.relative(file, from: pkg.libDir)))}';
+    }
+  }
+  return p.relative(file, from: workspace.root);
 }
 
 /// Linked library summaries, shared by every project on the machine. Keeping

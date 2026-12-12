@@ -1,3 +1,6 @@
+import 'package:gql/ast.dart';
+import 'package:gql/language.dart';
+
 /// The operation a GraphQL document sends: its type, name and top-level
 /// fields.
 class GraphqlOperation {
@@ -89,3 +92,54 @@ int _skipDefinition(List<String> tokens, int start) {
 List<String> _tokens(String source) => [for (final match in _token.allMatches(source)) ?match.group(1)];
 
 final _token = RegExp(r'#[^\n]*|"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"|(\.\.\.|[_A-Za-z][_0-9A-Za-z]*|[{}():@])');
+
+/// [document] without comments and with whitespace collapsed, for comparing
+/// two versions of a document.
+String normalizeDocument(String document) =>
+    document.replaceAll(RegExp(r'#[^\n]*'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// Parses [document], or returns null when it isn't valid GraphQL, as when a
+/// runtime value left a gap in it.
+DocumentNode? parseDocument(String document) {
+  try {
+    return parseString(document);
+  } on Object {
+    return null;
+  }
+}
+
+/// Every field the first operation in [document] selects, as dotted paths
+/// such as `me`, `me.id` and `me.owner.name`. Fragments defined in the same
+/// document are followed. Null when the document doesn't parse.
+Set<String>? fieldPaths(String document) {
+  final parsed = parseDocument(document);
+  if (parsed == null) return null;
+  final operation = parsed.definitions.whereType<OperationDefinitionNode>().firstOrNull;
+  if (operation == null) return null;
+  final fragments = fragmentsOf(parsed);
+  final paths = <String>{};
+  void walk(SelectionSetNode selections, String prefix, Set<String> seen) {
+    for (final selection in selections.selections) {
+      switch (selection) {
+        case FieldNode(:final name, :final selectionSet):
+          final path = prefix.isEmpty ? name.value : '$prefix.${name.value}';
+          paths.add(path);
+          if (selectionSet != null) walk(selectionSet, path, seen);
+        case InlineFragmentNode(:final selectionSet):
+          walk(selectionSet, prefix, seen);
+        case FragmentSpreadNode(:final name):
+          final fragment = fragments[name.value];
+          if (fragment != null && !seen.contains(name.value)) {
+            walk(fragment.selectionSet, prefix, {...seen, name.value});
+          }
+      }
+    }
+  }
+
+  walk(operation.selectionSet, '', const {});
+  return paths;
+}
+
+Map<String, FragmentDefinitionNode> fragmentsOf(DocumentNode document) => {
+  for (final fragment in document.definitions.whereType<FragmentDefinitionNode>()) fragment.name.value: fragment,
+};

@@ -23,12 +23,12 @@ dart pub global activate api_atlas
 
 api_atlas list [path] [--json | --md | --hosts] [-o file]
 api_atlas diff <base-ref> [path] [--json | --md] [-o file] [--fail-on-change]
-api_atlas check [path] --openapi <spec> [--host <host>] [--json | --md] [-o file]
+api_atlas check [path] (--openapi <spec> | --graphql-schema <schema>) [--host <host>] [--json | --md] [-o file]
 ```
 
 - `list` prints every call with its method, path, base URL, location and the wrapper it goes through. Calls whose URL is only known at runtime are marked with `*` and kept, with the code that builds them. `--hosts` prints one line per host instead, for a quick look at everything the app talks to.
 - `diff` scans the project as it was at `<base-ref>` (in a temporary git worktree) and prints the calls added, changed and removed since. Calls are compared by method and path, so moving code around is not a change. `--md` prints nothing when nothing changed.
-- `check` compares the calls with an OpenAPI 3 or Swagger 2 spec: calls the spec doesn't have, calls using a method the spec doesn't allow, and spec operations the app never calls. It exits with 1 when the app calls something the spec doesn't serve.
+- `check` compares the calls with an OpenAPI 3 or Swagger 2 spec: calls the spec doesn't have, calls using a method the spec doesn't allow, and spec operations the app never calls. With `--graphql-schema` (SDL or an introspection result), it walks every field each GraphQL operation selects through the schema. It exits with 1 when the app calls something the spec or schema doesn't serve.
 
 The project has to be resolved already (`flutter pub get` or `dart pub get`); api_atlas never runs pub, builds the app or makes network calls. It analyzes with the SDK it runs on, or, as a compiled binary, with `DART_SDK`, the project's Flutter SDK, or the `dart` on `PATH`.
 
@@ -46,7 +46,9 @@ MUTATION  renameUser      lib/user_service.dart:8   GraphQLMixin.mutation
 QUERY     ping            lib/direct.dart:6
 ```
 
-The method column is `QUERY`, `MUTATION` or `SUBSCRIPTION`, read from the document, and the path column is the operation name (or its top-level fields, for an anonymous operation). `--json` adds the fields as `fields`, and the base URL is the `HttpLink` endpoint when the client is built where api_atlas can see it. Documents are followed like URLs: constants, switches over constants, interpolated fragments, and wrappers such as a mixin's `query(String document)`. `check --openapi` ignores GraphQL operations.
+The method column is `QUERY`, `MUTATION` or `SUBSCRIPTION`, read from the document, and the path column is the operation name (or its top-level fields, for an anonymous operation). `--json` adds the fields as `fields`, and the base URL is the `HttpLink` endpoint when the client is built where api_atlas can see it. Documents are followed like URLs: constants, switches over constants, interpolated fragments, and wrappers such as a mixin's `query(String document)`. `check --openapi` ignores GraphQL operations; `check --graphql-schema` checks them. In `diff`, an operation whose document changed is listed as changed, with the fields it added and removed (`QUERY me: +me.email -me.name`).
+
+Calls in a package from the pub cache (a git or hosted package in `include_packages`) are shown by their `package:` URI, which stays the same across cache folders and revisions.
 
 Optional `api_atlas.yaml` next to the pubspec:
 

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:api_atlas/api_atlas.dart';
+import 'package:api_atlas/src/clients/graphql_document.dart';
 import 'package:api_atlas/src/diff/base_ref.dart';
 import 'package:api_atlas/src/diff/diff.dart';
 import 'package:api_atlas/src/diff/render.dart';
@@ -14,6 +15,15 @@ Operation _op(String method, String path, {String enclosing = 'Api.call', int li
   location: SourceLocation('lib/api.dart', line, 1),
   confidence: Confidence.resolved,
   enclosing: enclosing,
+);
+
+Operation _gql(String type, String name, String document) => Operation(
+  method: type,
+  path: name,
+  client: 'graphql',
+  location: const SourceLocation('lib/user_service.dart', 6, 1),
+  confidence: Confidence.resolved,
+  document: document,
 );
 
 Inventory _inventory(List<Operation> operations) => Inventory(
@@ -57,6 +67,32 @@ void main() {
       expect(diff.changed, isEmpty);
       expect(diff.added, hasLength(2));
       expect(diff.removed, hasLength(1));
+    });
+
+    test('a GraphQL document that selects other fields is a change', () {
+      final diff = InventoryDiff.between(
+        _inventory([_gql('QUERY', 'me', 'query me { me { id name } }')]),
+        _inventory([_gql('QUERY', 'me', 'query me { me { id email owner { id } } }')]),
+      );
+      expect(diff.changed, hasLength(1));
+      expect(renderDiffText(diff), contains('QUERY me: +me.email +me.owner -me.name'));
+      expect(renderDiffMarkdown(diff), contains('`QUERY me`: +me.email'));
+    });
+
+    test('a GraphQL document that only changed its layout or comments is not a change', () {
+      final diff = InventoryDiff.between(
+        _inventory([_gql('QUERY', 'me', 'query me { me { id } }')]),
+        _inventory([_gql('QUERY', 'me', normalizeDocument('query me {\n  # who am I\n  me {\n    id\n  }\n}'))]),
+      );
+      expect(diff.isEmpty, isTrue);
+    });
+
+    test('a GraphQL argument change is reported without field paths', () {
+      final diff = InventoryDiff.between(
+        _inventory([_gql('QUERY', 'feed', 'query feed { posts(first: 10) { id } }')]),
+        _inventory([_gql('QUERY', 'feed', 'query feed { posts(first: 20) { id } }')]),
+      );
+      expect(renderDiffText(diff), contains('QUERY feed: document changed'));
     });
 
     test('renders a markdown table with one row per change', () {

@@ -16,9 +16,7 @@ String renderDiffText(InventoryDiff diff) {
   }
 
   section('Added', [for (final o in diff.added) '${_endpoint(o)}  ${o.location}']);
-  section('Changed', [
-    for (final (before, after) in diff.changed) '${_endpoint(before)} -> ${_endpoint(after)}  ${after.location}',
-  ]);
+  section('Changed', [for (final (before, after) in diff.changed) '${_change(before, after)}  ${after.location}']);
   section('Removed', [for (final o in diff.removed) '${_endpoint(o)}  was ${o.location}']);
   out.writeln(_summary(diff));
   return out.toString();
@@ -39,7 +37,10 @@ String renderDiffMarkdown(InventoryDiff diff) {
     out.writeln('| + | `${_cell(_endpoint(o))}` | `${o.location}` |');
   }
   for (final (before, after) in diff.changed) {
-    out.writeln('| ~ | ~~`${_cell(_endpoint(before))}`~~ → `${_cell(_endpoint(after))}` | `${after.location}` |');
+    final call = endpointKey(before) == endpointKey(after) && after.isGraphql
+        ? '`${_cell(_endpoint(after))}`: ${_cell(describeDocumentChange(before, after) ?? 'document changed')}'
+        : '~~`${_cell(_endpoint(before))}`~~ → `${_cell(_endpoint(after))}`';
+    out.writeln('| ~ | $call | `${after.location}` |');
   }
   for (final o in diff.removed) {
     out.writeln('| − | `${_cell(_endpoint(o))}` | was `${o.location}` |');
@@ -54,6 +55,15 @@ String _summary(InventoryDiff diff) => [
   if (diff.changed.isNotEmpty) '${diff.changed.length} changed',
   if (diff.removed.isNotEmpty) '${diff.removed.length} removed',
 ].join(' · ');
+
+/// `GET /a -> GET /b`, or for a GraphQL document that changed in place,
+/// `QUERY me: +me.email`.
+String _change(Operation before, Operation after) {
+  if (endpointKey(before) == endpointKey(after) && after.isGraphql) {
+    return '${_endpoint(after)}: ${describeDocumentChange(before, after) ?? 'document changed'}';
+  }
+  return '${_endpoint(before)} -> ${_endpoint(after)}';
+}
 
 String _endpoint(Operation o) => '${o.method} ${o.path.isEmpty ? '(unresolved)' : o.target}';
 

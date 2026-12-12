@@ -50,12 +50,12 @@ void main() {
       for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,
     ];
     expect(options('list'), ['json', 'md', 'hosts', 'output']);
-    expect(options('check'), ['openapi', 'host', 'json', 'md', 'output']);
+    expect(options('check'), ['openapi', 'graphql-schema', 'host', 'json', 'md', 'output']);
     expect(options('diff'), ['json', 'md', 'output', 'fail-on-change']);
     expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose']);
 
     final check = reference.commands.firstWhere((c) => c.name == 'check');
-    expect(check.usage, 'api_atlas check [path] --openapi <file>');
+    expect(check.usage, 'api_atlas check [path] (--openapi <file> | --graphql-schema <file>)');
     final host = check.options.firstWhere((o) => o.name == 'host');
     expect(host.isMultiple, isTrue);
     expect(check.options.firstWhere((o) => o.name == 'output').signature, '-o, --output <file>');

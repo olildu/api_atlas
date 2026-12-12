@@ -289,7 +289,8 @@ class Solver {
     };
     for (final alternative in request.url.alternatives(limit: 64)) {
       final document = alternative.closed().compact;
-      final operation = document.isOpaque ? null : readOperation(_documentText(document));
+      final text = document.isOpaque ? null : _documentText(document);
+      final operation = text == null ? null : readOperation(text);
       final path = operation?.name ?? operation?.fields.join(',') ?? '';
       yield Operation(
         method: operation?.type.toUpperCase() ?? fallback,
@@ -302,6 +303,7 @@ class Solver {
         confidence: path.isEmpty ? Confidence.heuristic : Confidence.resolved,
         expression: path.isEmpty ? request.urlSource : null,
         fields: operation?.fields ?? const [],
+        document: operation == null ? null : normalizeDocument(text!),
       );
     }
   }

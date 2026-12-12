@@ -16,7 +16,8 @@ enum Confidence {
 class SourceLocation {
   const SourceLocation(this.path, this.line, this.column);
 
-  /// Path relative to the workspace root, with forward slashes.
+  /// Path relative to the workspace root, with forward slashes, or a
+  /// `package:` URI for a file of a package from the pub cache.
   final String path;
   final int line;
   final int column;
@@ -43,6 +44,7 @@ class Operation {
     this.via = const [],
     this.expression,
     this.fields = const [],
+    this.document,
   });
 
   /// Upper-case HTTP method, or `?` when it couldn't be determined. For
@@ -76,6 +78,10 @@ class Operation {
   /// GraphQL only: the fields the operation selects at the top level.
   final List<String> fields;
 
+  /// GraphQL only: the document, without comments and with whitespace
+  /// collapsed. Values only known at runtime are left as blanks.
+  final String? document;
+
   bool get isGraphql => client == 'graphql';
 
   /// What the call reaches, for display: base URL and path, or for GraphQL
@@ -95,6 +101,7 @@ class Operation {
     confidence: Confidence.values.byName(json['confidence'] as String),
     expression: json['expression'] as String?,
     fields: [...(json['fields'] as List? ?? const []).cast<String>()],
+    document: json['document'] as String?,
   );
 
   Map<String, Object?> toJson() => {
@@ -108,6 +115,7 @@ class Operation {
     'confidence': confidence.name,
     if (expression != null) 'expression': expression,
     if (fields.isNotEmpty) 'fields': fields,
+    if (document != null) 'document': document,
   };
 
   @override

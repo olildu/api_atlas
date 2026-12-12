@@ -1,3 +1,10 @@
+## Unreleased
+
+- `check --graphql-schema <file>` checks every GraphQL operation against the backend's schema, given as SDL or as an introspection result in JSON. Each selection is walked through the schema's types, following fragments and `... on Type`; a field the schema lacks, or a mutation or subscription it doesn't serve, fails the check. Root fields no operation selects are listed. It can be combined with `--openapi`.
+- `diff` compares GraphQL documents: an operation whose document changed is a changed call, shown with the fields it added and removed (`QUERY me: +me.email -me.name`). Comments and layout don't count.
+- `--json` includes each GraphQL operation's document.
+- Calls in packages from the pub cache are shown as `package:name/path.dart` instead of a path into the cache.
+
 ## 0.2.0
 
 - GraphQL: calls through `package:graphql`'s `GraphQLClient` (`query`, `watchQuery`, `mutate`, `watchMutation`, `subscribe`) are listed as `QUERY`, `MUTATION` or `SUBSCRIPTION` rows named after the operation, with its top-level fields in `--json`. Documents are followed through `gql()`, options objects held in local variables, constants, switches and wrappers. The endpoint comes from `HttpLink` when it's visible. `--hosts` groups operations without one as `(graphql)`; `check --openapi` skips them.

@@ -5,7 +5,7 @@
 Lists every backend call a Flutter or Dart app makes, by reading its source.
 
 - [`api_atlas list`](#cmd-list): List the backend calls in a Dart or Flutter project.
-- [`api_atlas check`](#cmd-check): Compare the backend calls in a project with the backend's OpenAPI spec.
+- [`api_atlas check`](#cmd-check): Compare the backend calls in a project with the backend's OpenAPI spec or GraphQL schema.
 - [`api_atlas diff`](#cmd-diff): Show the backend calls added, changed or removed since a git ref.
 
 ## Global options
@@ -66,19 +66,20 @@ The last line counts the endpoints, the unresolved calls, the wrappers found and
 
 <a id="cmd-check"></a>
 
-## api_atlas check: Check calls against an OpenAPI spec
+## api_atlas check: Check calls against an OpenAPI spec or GraphQL schema
 
-Compares the app's calls with an OpenAPI 3 or Swagger 2 spec and reports calls the spec doesn't have, calls using a method it doesn't allow, and spec operations the app never calls.
+Compares the app's calls with an OpenAPI 3 or Swagger 2 spec and reports calls the spec doesn't have, calls using a method it doesn't allow, and spec operations the app never calls. With a GraphQL schema, it checks every field each GraphQL operation selects.
 
-Use it in CI when the backend publishes a spec, to catch a call to an endpoint that was renamed, removed or never existed before the app ships.
+Use it in CI when the backend publishes a spec or schema, to catch a call to an endpoint or field that was renamed, removed or never existed before the app ships.
 
 ```
-api_atlas check [path] --openapi <file>
+api_atlas check [path] (--openapi <file> | --graphql-schema <file>)
 ```
 
 | Option | Description |
 |---|---|
 | `--openapi <file>` | OpenAPI 3 or Swagger 2 spec, in YAML or JSON. |
+| `--graphql-schema <file>` | GraphQL schema, as SDL or an introspection result in JSON. |
 | `--host <host>` | Host the spec describes. Calls to other hosts are skipped. Defaults to the spec's servers. Can be given more than once. |
 | `--json` | Print JSON (versioned schema). |
 | `--md` | Print a Markdown report. |
@@ -101,7 +102,7 @@ $ api_atlas check --openapi openapi.yaml
 | Code | Meaning |
 |---|---|
 | 0 | Every call that could be checked is in the spec. Spec operations the app never calls are reported but do not fail the check. |
-| 1 | At least one call is not in the spec, or uses a method the spec doesn't allow on that path. |
+| 1 | At least one call is not in the spec, or uses a method the spec doesn't allow on that path, or a GraphQL operation selects a field the schema doesn't have. |
 | 66 | The spec could not be read or parsed, or the project could not be loaded. |
 
 ### How calls are matched
@@ -111,6 +112,14 @@ Paths are compared segment by segment. A placeholder on either side matches any 
 Base paths from the spec's `servers` (or Swagger 2's `basePath`) are optional in the app's path: with a server at `https://api.example.com/v2`, the spec path `/orders` matches app calls to both `/v2/orders` and `/orders`.
 
 The example above uses the `example/` app and a three-path spec: the app posts to `/v1/orders`, which the spec only allows with GET.
+
+### GraphQL schemas
+
+`--graphql-schema` takes the schema as SDL (`schema.graphql`) or as the JSON result of an introspection query. Each GraphQL operation is walked field by field through the schema, following fragments and `... on Type`; a field the schema lacks fails the check, as does a mutation or subscription when the schema has no such root. Fields of unions aren't checked, except `__typename`.
+
+A document with a gap only known at runtime may not parse; then only its top-level fields are checked, and it's listed apart. Root fields no operation selects are listed but never fail the run. `--openapi` and `--graphql-schema` can be given together.
+
+A failure reads like `users.emial: User has no emial`, with the operation and where it is called.
 
 ### Which calls are checked
 

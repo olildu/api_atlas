@@ -1,8 +1,14 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import 'package:path/path.dart' as p;
+
 import '../check/contract.dart';
+import '../check/graphql_contract.dart';
+import '../check/graphql_report.dart';
+import '../check/graphql_schema.dart';
 import '../check/openapi.dart';
 import '../check/report.dart';
 import 'console.dart';
@@ -15,6 +21,11 @@ class CheckCommand extends Command<int> implements Documented {
   CheckCommand(this.console, this.scanner) {
     argParser
       ..addOption('openapi', valueHelp: 'file', help: 'OpenAPI 3 or Swagger 2 spec, in YAML or JSON.')
+      ..addOption(
+        'graphql-schema',
+        valueHelp: 'file',
+        help: 'GraphQL schema, as SDL or an introspection result in JSON.',
+      )
       ..addMultiOption(
         'host',
         valueHelp: 'host',
@@ -32,20 +43,21 @@ class CheckCommand extends Command<int> implements Documented {
   String get name => 'check';
 
   @override
-  String get description => "Compare the backend calls in a project with the backend's OpenAPI spec.";
+  String get description => "Compare the backend calls in a project with the backend's OpenAPI spec or GraphQL schema.";
 
   @override
-  String get invocation => '${runner!.executableName} $name [path] --openapi <file>';
+  String get invocation => '${runner!.executableName} $name [path] (--openapi <file> | --graphql-schema <file>)';
 
   @override
   CommandDocs get docs => const CommandDocs(
-    title: 'Check calls against an OpenAPI spec',
+    title: 'Check calls against an OpenAPI spec or GraphQL schema',
     plain:
         "Compares the app's calls with an OpenAPI 3 or Swagger 2 spec and reports calls the spec doesn't have, "
-        "calls using a method it doesn't allow, and spec operations the app never calls.",
+        "calls using a method it doesn't allow, and spec operations the app never calls. With a GraphQL schema, "
+        'it checks every field each GraphQL operation selects.',
     why:
-        'Use it in CI when the backend publishes a spec, to catch a call to an endpoint that was renamed, '
-        'removed or never existed before the app ships.',
+        'Use it in CI when the backend publishes a spec or schema, to catch a call to an endpoint or field that '
+        'was renamed, removed or never existed before the app ships.',
     example: 'api_atlas check --openapi openapi.yaml',
     exampleOutput: '''
 ! Method mismatch
@@ -58,7 +70,9 @@ class CheckCommand extends Command<int> implements Documented {
       0:
           'Every call that could be checked is in the spec. Spec operations the app never calls are reported '
           'but do not fail the check.',
-      1: "At least one call is not in the spec, or uses a method the spec doesn't allow on that path.",
+      1:
+          "At least one call is not in the spec, or uses a method the spec doesn't allow on that path, or a GraphQL "
+          "operation selects a field the schema doesn't have.",
       66: 'The spec could not be read or parsed, or the project could not be loaded.',
     },
     guides: [
@@ -72,6 +86,16 @@ class CheckCommand extends Command<int> implements Documented {
             '`/v2/orders` and `/orders`.',
         'The example above uses the `example/` app and a three-path spec: the app posts to `/v1/orders`, '
             'which the spec only allows with GET.',
+      ]),
+      DocGuide('GraphQL schemas', [
+        '`--graphql-schema` takes the schema as SDL (`schema.graphql`) or as the JSON result of an introspection '
+            'query. Each GraphQL operation is walked field by field through the schema, following fragments '
+            'and `... on Type`; a field the schema lacks fails the check, as does a mutation or subscription '
+            "when the schema has no such root. Fields of unions aren't checked, except `__typename`.",
+        'A document with a gap only known at runtime may not parse; then only its top-level fields are '
+            "checked, and it's listed apart. Root fields no operation selects are listed but never fail the "
+            'run. `--openapi` and `--graphql-schema` can be given together.',
+        'A failure reads like `users.emial: User has no emial`, with the operation and where it is called.',
       ]),
       DocGuide('Which calls are checked', [
         "By default only calls to the hosts named in the spec's `servers` are checked; calls to other hosts "
@@ -100,15 +124,21 @@ class CheckCommand extends Command<int> implements Documented {
       [final path] => path,
       _ => usageException('Give at most one path.'),
     };
-    final specPath = results.option('openapi') ?? usageException('Give the spec with --openapi <file>.');
+    final specPath = results.option('openapi');
+    final schemaPath = results.option('graphql-schema');
+    if (specPath == null && schemaPath == null) {
+      usageException('Give the spec with --openapi <file>, the GraphQL schema with --graphql-schema <file>, or both.');
+    }
     final hosts = {
       for (final host in results.multiOption('host')) parseHost(host) ?? usageException('Not a host name: $host'),
     };
     final output = results.option('output');
 
-    final OpenApiSpec spec;
+    final OpenApiSpec? spec;
+    final GraphqlSchema? schema;
     try {
-      spec = await OpenApiSpec.load(specPath);
+      spec = specPath == null ? null : await OpenApiSpec.load(specPath);
+      schema = schemaPath == null ? null : await GraphqlSchema.load(schemaPath);
     } on SpecException catch (e) {
       console.err.writeln(e.message);
       return 66;
@@ -116,11 +146,23 @@ class CheckCommand extends Command<int> implements Documented {
 
     if (console.errIsTerminal) console.err.writeln('Scanning $path ...');
     final inventory = await scanner(path);
-    final report = checkContract(inventory, spec, hosts: hosts.isEmpty ? null : hosts);
+    final report = spec == null ? null : checkContract(inventory, spec, hosts: hosts.isEmpty ? null : hosts);
+    final graphql = schema == null ? null : checkGraphql(inventory, schema);
+    final color = output == null && console.color;
     final text = switch (format) {
-      _Format.text => renderCheckText(report, color: output == null && console.color),
-      _Format.json => renderCheckJson(report, spec: specPath),
-      _Format.markdown => renderCheckMarkdown(report),
+      _Format.text => [
+        if (report != null) renderCheckText(report, color: color),
+        if (graphql != null) renderGraphqlText(graphql, color: color),
+      ].join('\n'),
+      _Format.json =>
+        '${const JsonEncoder.withIndent('  ').convert({
+          if (report != null) ...checkJson(report, spec: specPath!) else ...{'schema': checkSchemaVersion, 'root': inventory.root},
+          if (graphql != null) 'graphql': graphqlJson(graphql, schema: schemaPath!),
+        })}\n',
+      _Format.markdown => [
+        if (report != null) renderCheckMarkdown(report) else '# API contract check: ${p.basename(inventory.root)}\n',
+        if (graphql != null) renderGraphqlMarkdown(graphql),
+      ].join('\n'),
     };
 
     if (output == null) {
@@ -129,8 +171,9 @@ class CheckCommand extends Command<int> implements Documented {
       await File(output).writeAsString(text);
     }
     if (console.errIsTerminal && (output != null || format != _Format.text)) {
-      console.err.writeln(checkSummaryLine(report));
+      if (report != null) console.err.writeln(checkSummaryLine(report));
+      if (graphql != null) console.err.writeln(graphqlSummaryLine(graphql));
     }
-    return report.hasProblems ? 1 : 0;
+    return (report?.hasProblems ?? false) || (graphql?.hasProblems ?? false) ? 1 : 0;
   }
 }
