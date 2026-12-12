@@ -258,7 +258,7 @@ class _Extractor extends RecursiveAstVisitor<void> {
     args[urlKey] = client.urlField == null
         ? evaluator.evalOrHole(url)
         : evaluator.field(url, client.urlField!) ?? Template.hole(holeName(url), opaque: true);
-    sources[urlKey] = url.toSource();
+    sources[urlKey] = (client.urlField == null ? null : _namedSource(url, client.urlField!)) ?? url.toSource();
 
     final method = argument(client.methodParam);
     final methodValue = switch ((method, client.methodField)) {
@@ -268,10 +268,22 @@ class _Extractor extends RecursiveAstVisitor<void> {
     };
     if (methodValue != null) args[methodKey] = methodValue;
 
-    final base = (client.urlField == null ? null : evaluator.field(url, 'baseUrl')) ?? evaluator.eval(receiver);
-    if (client.client == 'dio' && base != null && !base.isOpaque) args[baseKey] = base;
+    final base =
+        (client.urlField == null || client.isGraphql ? null : evaluator.field(url, 'baseUrl')) ??
+        evaluator.eval(receiver);
+    if ((client.client == 'dio' || client.isGraphql) && base != null && !base.isOpaque) args[baseKey] = base;
   }
 }
+
+/// Source of a named argument in an inline creation, such as `document:` in
+/// `QueryOptions(document: gql(text))`.
+String? _namedSource(Expression creation, String name) => switch (creation.unParenthesized) {
+  InstanceCreationExpression(:final argumentList) => [
+    for (final a in argumentList.arguments)
+      if (a is NamedArgument && a.name.lexeme == name) a.argumentExpression.toSource(),
+  ].firstOrNull,
+  _ => null,
+};
 
 List<Expression> _returnedExpressions(FunctionBody body) {
   if (body is ExpressionFunctionBody) return [body.expression];

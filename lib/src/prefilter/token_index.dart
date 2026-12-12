@@ -13,9 +13,24 @@ class TokenIndex {
 
   static final _identifier = RegExp(r'[A-Za-z_$][A-Za-z0-9_$]*');
 
-  static const _seedImports = ['package:http/', 'package:dio/', 'package:retrofit/'];
+  static const _seedImports = [
+    'package:http/',
+    'package:dio/',
+    'package:retrofit/',
+    'package:graphql/',
+    'package:graphql_flutter/',
+  ];
 
-  static const _seedTypes = {'Client', 'BaseClient', 'HttpClient', 'Dio', 'BaseRequest', 'Request', 'StreamedRequest'};
+  static const _seedTypes = {
+    'Client',
+    'BaseClient',
+    'HttpClient',
+    'Dio',
+    'BaseRequest',
+    'Request',
+    'StreamedRequest',
+    'GraphQLClient',
+  };
 
   final _tokens = <String, Set<String>>{};
   final _seeds = <String>{};

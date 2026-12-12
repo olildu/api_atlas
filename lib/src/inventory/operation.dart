@@ -42,13 +42,17 @@ class Operation {
     this.enclosing,
     this.via = const [],
     this.expression,
+    this.fields = const [],
   });
 
-  /// Upper-case HTTP method, or `?` when it couldn't be determined.
+  /// Upper-case HTTP method, or `?` when it couldn't be determined. For
+  /// GraphQL, the operation type: `QUERY`, `MUTATION` or `SUBSCRIPTION`.
   final String method;
 
   /// Path template such as `/users/{id}/posts`. Parameters the tool couldn't
   /// evaluate appear as `{name}`. Empty when nothing about the path is known.
+  /// For GraphQL, the operation name, or its top-level fields joined with
+  /// commas when it is anonymous.
   final String path;
 
   final String? baseUrl;
@@ -69,6 +73,15 @@ class Operation {
   /// Source of the URL argument, kept when [confidence] is heuristic.
   final String? expression;
 
+  /// GraphQL only: the fields the operation selects at the top level.
+  final List<String> fields;
+
+  bool get isGraphql => client == 'graphql';
+
+  /// What the call reaches, for display: base URL and path, or for GraphQL
+  /// the operation alone, since every operation shares the endpoint.
+  String get target => isGraphql ? path : '${baseUrl ?? ''}$path';
+
   String get key => '$method $path';
 
   factory Operation.fromJson(Map<String, Object?> json) => Operation(
@@ -81,6 +94,7 @@ class Operation {
     via: [...(json['via'] as List? ?? const []).cast<String>()],
     confidence: Confidence.values.byName(json['confidence'] as String),
     expression: json['expression'] as String?,
+    fields: [...(json['fields'] as List? ?? const []).cast<String>()],
   );
 
   Map<String, Object?> toJson() => {
@@ -93,6 +107,7 @@ class Operation {
     if (via.isNotEmpty) 'via': via,
     'confidence': confidence.name,
     if (expression != null) 'expression': expression,
+    if (fields.isNotEmpty) 'fields': fields,
   };
 
   @override

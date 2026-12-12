@@ -1,6 +1,6 @@
 # api_atlas
 
-Reads a Flutter or Dart app's source and lists every backend call it can make: HTTP method, path template, base URL, the line it's sent from, and the wrappers it goes through. Wrappers and URL helpers are found automatically; there's nothing to configure.
+Reads a Flutter or Dart app's source and lists every backend call it can make: HTTP method, path template, base URL, the line it's sent from, and the wrappers it goes through. GraphQL operations are listed too, by type and name. Wrappers and URL helpers are found automatically; there's nothing to configure.
 
 On every pull request it can tell you which backend calls changed, and it can check the app's calls against the backend's OpenAPI spec.
 
@@ -35,6 +35,18 @@ The project has to be resolved already (`flutter pub get` or `dart pub get`); ap
 Linked library summaries are cached in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it). The first scan of a Flutter project links the framework once; later scans reuse it. Cache that folder in CI.
 
 To leave a call out, put `// api_atlas: ignore` at the end of its line or on the line above it.
+
+### GraphQL
+
+Calls through `package:graphql` (and `graphql_flutter`, which re-exports it) are listed by operation:
+
+```
+QUERY     me              lib/user_service.dart:6   GraphQLMixin.query
+MUTATION  renameUser      lib/user_service.dart:8   GraphQLMixin.mutation
+QUERY     ping            lib/direct.dart:6
+```
+
+The method column is `QUERY`, `MUTATION` or `SUBSCRIPTION`, read from the document, and the path column is the operation name (or its top-level fields, for an anonymous operation). `--json` adds the fields as `fields`, and the base URL is the `HttpLink` endpoint when the client is built where api_atlas can see it. Documents are followed like URLs: constants, switches over constants, interpolated fragments, and wrappers such as a mixin's `query(String document)`. `check --openapi` ignores GraphQL operations.
 
 Optional `api_atlas.yaml` next to the pubspec:
 
@@ -116,7 +128,7 @@ Speed, Lichess on an M-series Mac with the compiled binary: 2.7 s and 0.75 GB wi
 ## Layout
 
 - `lib/src/flow/`: the engine. Each resolved file is reduced to call sites, URL builders and variable values; the solver finds wrappers and turns call sites into operations.
-- `lib/src/clients/`: the client APIs that actually send requests (package:http, Dio, dart:io).
+- `lib/src/clients/`: the client APIs that actually send requests (package:http, Dio, dart:io, package:graphql), Retrofit, and the GraphQL document scanner.
 - `lib/src/workspace/`: package discovery (pub workspaces, melos, path dependencies), config and SDK lookup.
 - `lib/src/out/`, `lib/src/cli/`: output formats and the command line.
 - `test/fixtures/`: one small package per pattern, each with the operations it must produce.

@@ -55,6 +55,6 @@ String _summary(InventoryDiff diff) => [
   if (diff.removed.isNotEmpty) '${diff.removed.length} removed',
 ].join(' · ');
 
-String _endpoint(Operation o) => '${o.method} ${o.baseUrl ?? ''}${o.path.isEmpty ? '(unresolved)' : o.path}';
+String _endpoint(Operation o) => '${o.method} ${o.path.isEmpty ? '(unresolved)' : o.target}';
 
 String _cell(String text) => text.replaceAll('|', r'\|').replaceAll('`', "'");

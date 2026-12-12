@@ -1,3 +1,8 @@
+## Unreleased
+
+- GraphQL: calls through `package:graphql`'s `GraphQLClient` (`query`, `watchQuery`, `mutate`, `watchMutation`, `subscribe`) are listed as `QUERY`, `MUTATION` or `SUBSCRIPTION` rows named after the operation, with its top-level fields in `--json`. Documents are followed through `gql()`, options objects held in local variables, constants, switches and wrappers. The endpoint comes from `HttpLink` when it's visible. `--hosts` groups operations without one as `(graphql)`; `check --openapi` skips them.
+- Packages named in `include_packages` that come from the pub cache are now resolved with the app's package config. Before, their imports didn't resolve and most of their calls were missed.
+
 ## 0.1.3
 
 - A base URL known only at runtime is split from the path even when it's joined without a slash (`'${base}users'`, where the base ends in `/`) or picked by a conditional. A call written both ways is one row, not two.

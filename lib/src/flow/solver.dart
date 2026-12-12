@@ -1,3 +1,4 @@
+import '../clients/graphql_document.dart';
 import '../inventory/operation.dart';
 import 'facts.dart';
 import 'template.dart';
@@ -44,6 +45,7 @@ class Solver {
             method: request.method,
             client: request.client,
             via: request.via,
+            endpoint: request.endpoint,
           );
           changed = true;
         }
@@ -101,6 +103,16 @@ class Solver {
       };
       final url = env[urlKey] ?? Template.hole('url', opaque: true);
       final base = env[baseKey];
+      if (client.isGraphql) {
+        return _Request(
+          url: url,
+          method: method,
+          client: client.client,
+          via: const [],
+          urlSource: site.sources[urlKey],
+          endpoint: base,
+        );
+      }
       final knownBase = base != null && base.parts.any((p) => p is Text);
       return _Request(
         url: !knownBase || _isAbsolute(url) ? url : base + url,
@@ -119,6 +131,7 @@ class Solver {
       client: wrapper.client,
       via: [site.calleeName, ...wrapper.via],
       urlSource: _sourceOfParam(site, wrapper.url),
+      endpoint: wrapper.endpoint?.substitute(env),
     );
   }
 
@@ -175,6 +188,10 @@ class Solver {
   }
 
   Iterable<Operation> _operations(CallSite site, _Request request, String file) sync* {
+    if (request.client == 'graphql') {
+      yield* _graphqlOperations(site, request, file);
+      return;
+    }
     final methods = request.method?.alternatives() ?? const [Template([])];
     for (final methodTemplate in methods) {
       final method = methodTemplate.isPlainText && !methodTemplate.isEmpty
@@ -201,16 +218,57 @@ class Solver {
       }
     }
   }
+
+  /// One operation per document the call can send. The path column holds
+  /// the operation name, or its top-level fields when it has none.
+  Iterable<Operation> _graphqlOperations(CallSite site, _Request request, String file) sync* {
+    final fallback = request.method?.isPlainText ?? false ? request.method!.render() : '?';
+    final endpoint = switch (request.endpoint?.closed().compact) {
+      final e? when !e.isOpaque && e.parts.any((p) => p is Text) => e.render(),
+      _ => null,
+    };
+    for (final alternative in request.url.alternatives(limit: 64)) {
+      final document = alternative.closed().compact;
+      final operation = document.isOpaque ? null : readOperation(_documentText(document));
+      final path = operation?.name ?? operation?.fields.join(',') ?? '';
+      yield Operation(
+        method: operation?.type.toUpperCase() ?? fallback,
+        path: path,
+        baseUrl: endpoint,
+        client: request.client,
+        location: SourceLocation(file, site.line, site.column),
+        enclosing: site.callerName,
+        via: request.via,
+        confidence: path.isEmpty ? Confidence.heuristic : Confidence.resolved,
+        expression: path.isEmpty ? request.urlSource : null,
+        fields: operation?.fields ?? const [],
+      );
+    }
+  }
 }
 
+/// The document's text with runtime values, such as interpolated fragments,
+/// left blank.
+String _documentText(Template document) => document.parts.map((p) => p is Text ? p.value : ' ').join();
+
 class _Request {
-  const _Request({required this.url, required this.method, required this.client, required this.via, this.urlSource});
+  const _Request({
+    required this.url,
+    required this.method,
+    required this.client,
+    required this.via,
+    this.urlSource,
+    this.endpoint,
+  });
 
   final Template url;
   final Template? method;
   final String client;
   final List<String> via;
   final String? urlSource;
+
+  /// The GraphQL endpoint, when known.
+  final Template? endpoint;
 }
 
 bool _isAbsolute(Template url) => url.parts.firstOrNull is Text && _absolute.hasMatch((url.parts.first as Text).value);

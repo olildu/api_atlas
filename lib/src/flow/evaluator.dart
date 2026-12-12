@@ -223,7 +223,25 @@ class Evaluator {
     if (ctor == null) return null;
     if (_isUri(ctor.enclosingElement)) return _uri(ctor.name ?? 'new', e.argumentList);
     if (_isDio(ctor.enclosingElement)) return _dioBaseUrl(e);
+    if (_isGraphqlLink(ctor.enclosingElement)) return _graphqlEndpoint(e);
     return null;
+  }
+
+  /// A GraphQL client stands for its endpoint: `GraphQLClient(link: x)` gives
+  /// the endpoint of `x`, and `HttpLink('https://api.example.com/graphql')`
+  /// gives that URL.
+  Template? _graphqlEndpoint(InstanceCreationExpression e) {
+    final args = e.argumentList.arguments;
+    return switch (e.constructorName.type.name.lexeme) {
+      'GraphQLClient' => eval(_named(args, 'link')),
+      'HttpLink' => eval(args.where((a) => a is! NamedArgument).firstOrNull?.argumentExpression),
+      _ => null,
+    };
+  }
+
+  bool _isGraphqlLink(Element? type) {
+    final library = type?.library?.uri.toString() ?? '';
+    return library.startsWith('package:graphql/') || library.startsWith('package:gql_http_link/');
   }
 
   /// A Dio client stands for its base URL, so calls on it can be prefixed:
@@ -255,7 +273,11 @@ class Evaluator {
   /// `Options(method: 'PUT')`. [absent] is returned when the object is created
   /// without that field; anything other than an inline creation is a hole.
   Template? field(Expression options, String field, {String? absent}) {
-    final e = options.unParenthesized;
+    var e = options.unParenthesized;
+    // `final options = QueryOptions(...); client.query(options);`
+    if (e case SimpleIdentifier(element: LocalVariableElement() && final local)) {
+      if (locals[local]?.unParenthesized case final InstanceCreationExpression initializer) e = initializer;
+    }
     if (e is! InstanceCreationExpression) return Template.hole(holeName(options), opaque: true);
     final value = _named(e.argumentList.arguments, field);
     if (value == null) return absent == null ? null : Template.text(absent);
@@ -266,6 +288,13 @@ class Evaluator {
     for (final a in args)
       if (a is NamedArgument && a.name.lexeme == name) a.argumentExpression,
   ].firstOrNull;
+
+  bool _isGraphqlFunction(ExecutableElement callee) {
+    final library = callee.library.uri.toString();
+    return library.startsWith('package:graphql/') ||
+        library.startsWith('package:gql/') ||
+        library.startsWith('package:gql_link/');
+  }
 
   bool _isDio(Element? type) => type?.library?.uri.toString().startsWith('package:dio/') ?? false;
 
@@ -283,6 +312,15 @@ class Evaluator {
       return _uri(name, e.argumentList);
     }
     if (name == 'toString' && e.argumentList.arguments.isEmpty) return eval(e.target);
+    // `gql(document)` parses a document; we keep the text. `auth.concat(http)`
+    // ends in the link that sends the request.
+    if (callee is ExecutableElement && _isGraphqlFunction(callee)) {
+      return switch (name) {
+        'gql' || 'parseString' => eval(e.argumentList.arguments.firstOrNull?.argumentExpression),
+        'concat' => eval(e.argumentList.arguments.firstOrNull?.argumentExpression),
+        _ => null,
+      };
+    }
     if (callee is ExecutableElement && isWorkspace(callee)) {
       return _ref(callee, Call(idOf(callee), arguments(e.argumentList)));
     }

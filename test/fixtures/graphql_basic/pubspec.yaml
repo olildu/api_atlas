@@ -1,0 +1,8 @@
+name: graphql_basic
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  graphql: 5.2.0-beta.9

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
+import 'package:analyzer/dart/analysis/analysis_context.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/element/element.dart';
 // A disk-backed summary store is only reachable through the implementation
@@ -27,12 +27,32 @@ import 'workspace/workspace.dart';
 /// those that call a newly found wrapper or declare something a URL refers to.
 Future<Inventory> scan(Workspace workspace) async {
   final stopwatch = Stopwatch()..start();
-  final collection = AnalysisContextCollectionImpl(
-    includedPaths: workspace.analysisRoots,
-    sdkPath: findSdk(workspace),
-    byteStore: EvictingFileByteStore(_cacheDir(), 512 * 1024 * 1024),
-  );
-  final index = TokenIndex(_analyzedFiles(collection, workspace));
+  final sdk = findSdk(workspace);
+  final byteStore = EvictingFileByteStore(_cacheDir(), 512 * 1024 * 1024);
+  // Packages from the pub cache have no package config of their own, so
+  // they get a collection that resolves them with the app's.
+  final collections = [
+    if (workspace.ownRoots.isNotEmpty)
+      AnalysisContextCollectionImpl(includedPaths: workspace.ownRoots, sdkPath: sdk, byteStore: byteStore),
+    for (final MapEntry(key: packagesFile, value: roots) in workspace.borrowedRoots.entries)
+      AnalysisContextCollectionImpl(
+        includedPaths: roots,
+        packageConfigFile: packagesFile,
+        sdkPath: sdk,
+        byteStore: byteStore,
+      ),
+  ];
+  final contexts = <String, AnalysisContext>{};
+  final files = <String>[];
+  for (final collection in collections) {
+    for (final context in collection.contexts) {
+      for (final file in _analyzedFiles(context, workspace)) {
+        contexts[file] = context;
+        files.add(file);
+      }
+    }
+  }
+  final index = TokenIndex(files);
   final isWorkspace = _workspaceMatcher(workspace);
   final solver = Solver();
 
@@ -43,7 +63,7 @@ Future<Inventory> scan(Workspace workspace) async {
     rounds++;
     final referenced = <String>{};
     for (final file in pending) {
-      final result = await collection.contextFor(file).currentSession.getResolvedUnit(file);
+      final result = await contexts[file]!.currentSession.getResolvedUnit(file);
       if (result is! ResolvedUnitResult) continue;
       final facts = extractFacts(result, isWorkspace: isWorkspace);
       solver.add(facts);
@@ -59,7 +79,9 @@ Future<Inventory> scan(Workspace workspace) async {
     };
     pending = {...referenced.where(index.files.contains), ...index.mentioning(names)}.difference(resolved);
   }
-  await collection.dispose();
+  for (final collection in collections) {
+    await collection.dispose();
+  }
 
   final operations = solver
       .operations(relative: (file) => p.relative(file, from: workspace.root))
@@ -94,7 +116,7 @@ String _cacheDir() {
 
 /// Dart files the project's own analysis options don't exclude, minus
 /// `exclude_paths` from api_atlas.yaml.
-List<String> _analyzedFiles(AnalysisContextCollection collection, Workspace workspace) {
+List<String> _analyzedFiles(AnalysisContext context, Workspace workspace) {
   final excluded = [for (final pattern in workspace.config.excludePaths) Glob(pattern, context: p.posix)];
   bool isExcluded(String file) {
     final relative = p.posix.joinAll(p.split(p.relative(file, from: workspace.root)));
@@ -102,10 +124,9 @@ List<String> _analyzedFiles(AnalysisContextCollection collection, Workspace work
   }
 
   return [
-    for (final context in collection.contexts)
-      for (final file in context.contextRoot.analyzedFiles())
-        if (file.endsWith('.dart') && !file.endsWith('.freezed.dart') && !isExcluded(file) && !_isRetrofitOutput(file))
-          file,
+    for (final file in context.contextRoot.analyzedFiles())
+      if (file.endsWith('.dart') && !file.endsWith('.freezed.dart') && !isExcluded(file) && !_isRetrofitOutput(file))
+        file,
   ];
 }
 

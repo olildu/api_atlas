@@ -1,0 +1,13 @@
+{
+  "operations": [
+    {"method": "QUERY", "path": "me", "file": "lib/user_service.dart", "line": 6, "confidence": "resolved", "via": ["GraphQLMixin.query"]},
+    {"method": "MUTATION", "path": "renameUser", "file": "lib/user_service.dart", "line": 8, "confidence": "resolved", "via": ["GraphQLMixin.mutation"]},
+    {"method": "QUERY", "path": "users", "file": "lib/user_service.dart", "line": 10, "confidence": "resolved", "via": ["GraphQLMixin.query"]},
+    {"method": "QUERY", "path": "productsByIds", "file": "lib/user_service.dart", "line": 12, "confidence": "resolved"},
+    {"method": "QUERY", "path": "storesByIds", "file": "lib/user_service.dart", "line": 12, "confidence": "resolved"},
+    {"method": "QUERY", "path": "ping", "baseUrl": "https://api.example.com/graphql", "file": "lib/direct.dart", "line": 6, "confidence": "resolved"},
+    {"method": "SUBSCRIPTION", "path": "onMessage", "baseUrl": "https://api.example.com/graphql", "file": "lib/direct.dart", "line": 9, "confidence": "resolved"},
+    {"method": "QUERY", "file": "lib/direct.dart", "line": 11, "confidence": "heuristic"},
+    {"method": "QUERY", "file": "lib/direct.dart", "line": 14, "confidence": "heuristic"}
+  ]
+}

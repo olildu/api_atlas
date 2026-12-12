@@ -5,7 +5,7 @@ import '../inventory/operation.dart';
 
 /// One line per host the app calls, busiest first. Calls without a known base
 /// URL go to whatever backend the app is configured with at runtime, and are
-/// grouped as `(relative)`.
+/// grouped as `(relative)`, or `(graphql)` for GraphQL operations.
 String renderHosts(Inventory inventory) {
   final byHost = <String, List<Operation>>{};
   for (final operation in inventory.operations) {
@@ -27,7 +27,7 @@ String renderHosts(Inventory inventory) {
 
 String _host(Operation o) {
   final base = o.baseUrl;
-  if (base == null) return '(relative)';
+  if (base == null) return o.isGraphql ? '(graphql)' : '(relative)';
   // Not Uri.parse: it lowercases the host and escapes placeholders like
   // `{site}.example.com`.
   return _authority.firstMatch(base)?.group(1) ?? base;

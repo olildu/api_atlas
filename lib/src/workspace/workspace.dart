@@ -4,12 +4,17 @@ import 'config.dart';
 
 /// A Dart package whose `lib/` folder gets scanned.
 class Package {
-  const Package(this.name, this.root);
+  const Package(this.name, this.root, {this.packagesFile});
 
   final String name;
 
   /// Absolute, normalized path of the folder holding `pubspec.yaml`.
   final String root;
+
+  /// The app's `package_config.json`, for a package that has none of its own:
+  /// a git or hosted package from `include_packages`, which lives in the pub
+  /// cache and is resolved only as part of the app.
+  final String? packagesFile;
 
   String get libDir => p.join(root, 'lib');
 
@@ -31,6 +36,21 @@ class Workspace {
   final AtlasConfig config;
 
   List<String> get analysisRoots => [for (final pkg in packages) pkg.libDir];
+
+  /// Roots resolved with their own package config, and roots of packages
+  /// that borrow the app's, keyed by that config's path.
+  List<String> get ownRoots => [
+    for (final pkg in packages)
+      if (pkg.packagesFile == null) pkg.libDir,
+  ];
+
+  Map<String, List<String>> get borrowedRoots {
+    final roots = <String, List<String>>{};
+    for (final pkg in packages) {
+      if (pkg.packagesFile case final file?) (roots[file] ??= []).add(pkg.libDir);
+    }
+    return roots;
+  }
 }
 
 class WorkspaceException implements Exception {

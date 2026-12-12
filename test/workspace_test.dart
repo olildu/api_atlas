@@ -239,6 +239,23 @@ dev_dependencies:
       expect(workspace.config.includePackages, ['private_sdk', 'analytics']);
     });
 
+    test('borrow the app\'s package config, having none of their own', () async {
+      resolve('app', {
+        'app': '../',
+        'private_sdk': '../../cache/hosted/private_sdk-1.2.0/',
+        'analytics': Uri.directory(at('cache/git/analytics-abc123')).toString(),
+      });
+
+      final workspace = await loadWorkspace(at('app'));
+
+      final config = p.join(at('app'), '.dart_tool', 'package_config.json');
+      expect(
+        {for (final pkg in workspace.packages) pkg.name: pkg.packagesFile},
+        {'app': null, 'analytics': config, 'private_sdk': config},
+      );
+      expect(workspace.ownRoots, [p.join(at('app'), 'lib')]);
+    });
+
     test('must be dependencies of the project', () {
       resolve('app', {'app': '../', 'private_sdk': '../../cache/hosted/private_sdk-1.2.0/'});
 

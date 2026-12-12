@@ -12,17 +12,22 @@ class ClientCall {
     this.defaultMethod,
   });
 
-  /// `http`, `dio` or `dart:io`.
+  /// `http`, `dio`, `dart:io` or `graphql`.
   final String client;
 
-  /// Name of the parameter that receives the URL or path.
+  /// Name of the parameter that receives the URL or path. For GraphQL, the
+  /// options object whose `document` is tracked instead of a URL.
   final String urlParam;
 
   /// Name of the parameter that receives the HTTP method, when the method
   /// isn't fixed by the API itself.
   final String? methodParam;
 
+  /// The fixed method. For GraphQL, the operation type the API sends when
+  /// the document doesn't say: `QUERY`, `MUTATION` or `SUBSCRIPTION`.
   final String? method;
+
+  bool get isGraphql => client == 'graphql';
 
   /// Set when the URL is a field of an options object, as in Dio's
   /// `fetch(RequestOptions(path: ...))`.
@@ -44,6 +49,7 @@ ClientCall? clientCallFor(ExecutableElement callee) {
   if (library.startsWith('package:http/')) return _http(callee);
   if (library.startsWith('package:dio/')) return _dio(callee);
   if (library == 'dart:io' || library == 'dart:_http') return _dartIo(callee);
+  if (library.startsWith('package:graphql/')) return _graphql(callee);
   if (callee is ConstructorElement && _isHttpRequest(callee.enclosingElement)) {
     return _requestConstructor(callee);
   }
@@ -108,4 +114,16 @@ ClientCall? _dartIo(ExecutableElement callee) {
     if (_verbs.contains(verb)) return ClientCall(client: 'dart:io', urlParam: 'url', method: verb.toUpperCase());
   }
   return null;
+}
+
+ClientCall? _graphql(ExecutableElement callee) {
+  if (callee.enclosingElement?.name != 'GraphQLClient') return null;
+  final type = switch (callee.name) {
+    'query' || 'watchQuery' => 'QUERY',
+    'mutate' || 'watchMutation' => 'MUTATION',
+    'subscribe' => 'SUBSCRIPTION',
+    _ => null,
+  };
+  if (type == null) return null;
+  return ClientCall(client: 'graphql', urlParam: 'options', urlField: 'document', method: type);
 }

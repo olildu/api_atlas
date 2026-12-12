@@ -43,7 +43,8 @@ Future<Workspace> loadWorkspace(String path) async {
 
   final others = [
     for (final pubspec in found.values)
-      if (pubspec.dir != start.dir) Package(pubspec.name, pubspec.dir),
+      if (pubspec.dir != start.dir)
+        Package(pubspec.name, pubspec.dir, packagesFile: _hasOwnConfig(pubspec.dir) ? null : packageConfig.path),
   ]..sort((a, b) => a.name.compareTo(b.name));
   final packages = [
     Package(start.name, start.dir),
@@ -52,6 +53,10 @@ Future<Workspace> loadWorkspace(String path) async {
 
   return Workspace(root: start.dir, packages: packages, config: config);
 }
+
+/// Whether the analyzer finds a package config for [dir] by itself.
+bool _hasOwnConfig(String dir) =>
+    _selfAndAncestors(dir).any((d) => File(p.join(d, '.dart_tool', 'package_config.json')).existsSync());
 
 String _findPackageRoot(String path) {
   for (final dir in _selfAndAncestors(path)) {
