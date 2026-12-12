@@ -5,7 +5,12 @@ import 'workspace.dart';
 /// Settings from `api_atlas.yaml` at the workspace root. Every field is
 /// optional; a missing file means the defaults.
 class AtlasConfig {
-  const AtlasConfig({this.includePackages = const [], this.excludeHosts = const [], this.excludePaths = const []});
+  const AtlasConfig({
+    this.includePackages = const [],
+    this.excludeHosts = const [],
+    this.excludePaths = const [],
+    this.firstPartyHosts = const [],
+  });
 
   /// Parses the contents of an `api_atlas.yaml` file. [path] only appears in
   /// error messages.
@@ -37,12 +42,13 @@ class AtlasConfig {
       includePackages: stringList('include_packages'),
       excludeHosts: stringList('exclude_hosts'),
       excludePaths: stringList('exclude_paths'),
+      firstPartyHosts: _hostList(settings['first_party_hosts'], 'first_party_hosts', path),
     );
   }
 
   static const fileName = 'api_atlas.yaml';
 
-  static const _keys = {'include_packages', 'exclude_hosts', 'exclude_paths'};
+  static const _keys = {'include_packages', 'exclude_hosts', 'exclude_paths', 'first_party_hosts'};
 
   /// Git or hosted dependencies to scan along with the app, by package name.
   final List<String> includePackages;
@@ -52,6 +58,10 @@ class AtlasConfig {
 
   /// Glob patterns, relative to the workspace root, for files to skip.
   final List<String> excludePaths;
+
+  /// Hosts run by the app's own team, for `privacy`. Each also covers its
+  /// subdomains: `example.com` takes in `api.example.com`.
+  final List<String> firstPartyHosts;
 }
 
 List<String> _stringList(Object? value, String key, String path) => switch (value) {
@@ -59,3 +69,17 @@ List<String> _stringList(Object? value, String key, String path) => switch (valu
   YamlList(:final nodes) when nodes.every((n) => n.value is String) => [for (final n in nodes) n.value as String],
   _ => throw WorkspaceException('`$key` in $path must be a list of strings.'),
 };
+
+/// Host names only: `https://api.example.com/v1` is a common slip, and would
+/// never match.
+List<String> _hostList(Object? value, String key, String path) {
+  final hosts = _stringList(value, key, path);
+  for (final host in hosts) {
+    if (host.isEmpty || host.contains('/') || host.contains(':') || host.contains(RegExp(r'\s'))) {
+      throw WorkspaceException(
+        '`$key` in $path lists `$host`. Give host names such as `api.example.com`, without a scheme, port or path.',
+      );
+    }
+  }
+  return hosts;
+}

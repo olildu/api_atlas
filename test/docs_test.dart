@@ -45,7 +45,7 @@ void main() {
   final committed = File('doc/commands.md').readAsStringSync();
 
   test('extracts the four commands and their options', () {
-    expect(reference.commands.map((c) => c.name), ['list', 'check', 'diff', 'usage']);
+    expect(reference.commands.map((c) => c.name), ['list', 'check', 'diff', 'usage', 'privacy']);
     List<String> options(String command) => [
       for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,
     ];
@@ -53,6 +53,7 @@ void main() {
     expect(options('check'), ['openapi', 'graphql-schema', 'host', 'json', 'md', 'output']);
     expect(options('diff'), ['json', 'md', 'output', 'fail-on-change']);
     expect(options('usage'), ['graphql-schema', 'unused', 'refs', 'json']);
+    expect(options('privacy'), ['json', 'md', 'output']);
     expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose']);
 
     final check = reference.commands.firstWhere((c) => c.name == 'check');

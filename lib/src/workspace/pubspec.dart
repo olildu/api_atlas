@@ -44,6 +44,12 @@ class Pubspec {
   /// Melos settings kept under `melos:` in the pubspec, if it lists packages.
   MelosConfig? get melos => melosConfigFrom(_fields['melos']);
 
+  /// Names under `dependencies:`, the packages that ship with the app.
+  List<String> get mainDependencies => _keys(_fields['dependencies']);
+
+  /// Names under `dev_dependencies:`.
+  List<String> get devDependencies => _keys(_fields['dev_dependencies']);
+
   /// Regular, dev and overridden dependencies, with the `path:` of local ones.
   Iterable<Dependency> get dependencies sync* {
     for (final section in [
@@ -84,6 +90,8 @@ Map<Object?, Object?> _readMap(File file) {
     _ => throw WorkspaceException('${file.path} must be a YAML map.'),
   };
 }
+
+List<String> _keys(Object? node) => node is Map ? [for (final key in node.keys) '$key'] : const [];
 
 List<String>? _strings(Object? node) => switch (node) {
   final List<Object?> items => items.whereType<String>().toList(),

@@ -303,6 +303,21 @@ exclude_paths:
       expect(config.includePackages, isEmpty);
       expect(config.excludeHosts, isEmpty);
       expect(config.excludePaths, isEmpty);
+      expect(config.firstPartyHosts, isEmpty);
+    });
+
+    test('reads first_party_hosts', () {
+      final config = AtlasConfig.parse('first_party_hosts: [example.com, api.example.org]');
+
+      expect(config.firstPartyHosts, ['example.com', 'api.example.org']);
+    });
+
+    test('rejects a URL in first_party_hosts', () {
+      expect(
+        () => AtlasConfig.parse('first_party_hosts: [https://api.example.com/v1]'),
+        throwsWorkspaceException(contains('lists `https://api.example.com/v1`. Give host names')),
+      );
+      expect(() => AtlasConfig.parse('first_party_hosts: example.com'), throwsWorkspaceException(contains('list of')));
     });
 
     test('reports malformed YAML', () {

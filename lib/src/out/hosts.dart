@@ -30,9 +30,12 @@ String renderHosts(Inventory inventory, {Style style = Style.plain}) {
 String _host(Operation o) {
   final base = o.baseUrl;
   if (base == null) return o.isGraphql ? '(graphql)' : '(relative)';
-  // Not Uri.parse: it lowercases the host and escapes placeholders like
-  // `{site}.example.com`.
-  return _authority.firstMatch(base)?.group(1) ?? base;
+  return hostOf(base) ?? base;
 }
+
+/// The host of [baseUrl], or null when it has no scheme, as with `{baseUrl}`.
+// Not Uri.parse: it lowercases the host and escapes placeholders like
+// `{site}.example.com`.
+String? hostOf(String baseUrl) => _authority.firstMatch(baseUrl)?.group(1);
 
 final _authority = RegExp(r'^[a-z][a-z0-9+.-]*://(?:[^@/?#]*@)?([^/:?#]+)', caseSensitive: false);

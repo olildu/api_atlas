@@ -33,6 +33,9 @@ class PackageConfig {
   /// Absolute root folder of the package called [name], or null if the
   /// project doesn't depend on it.
   String? rootOf(String name) => _roots[name];
+
+  /// Every package the project resolved, its own included.
+  Iterable<String> get names => _roots.keys;
 }
 
 Map<String, String> _parseRoots(File file) {
