@@ -9,6 +9,7 @@ Lists every backend call a Flutter or Dart app makes, by reading its source.
 - [`api_atlas diff`](#cmd-diff): Show the backend calls added, changed or removed since a git ref.
 - [`api_atlas usage`](#cmd-usage): Show where the app uses an endpoint or GraphQL field, or which schema fields it never uses.
 - [`api_atlas privacy`](#cmd-privacy): List the hosts an app talks to and the SDKs in it that collect data.
+- [`api_atlas export`](#cmd-export): Write the backend calls as requests to send by hand or mocks for tests.
 
 ## Global options
 
@@ -298,3 +299,62 @@ Each known package has a vendor and what it usually collects, such as app intera
 ### Formats
 
 `--md` writes a report to work from: a table per third-party host with every call, the SDKs, the first-party hosts and a short checklist of what a scan cannot answer. `--json` has the same content under a `schema` number.
+
+<a id="cmd-export"></a>
+
+## api_atlas export: Export calls as requests or mocks
+
+Writes each backend call the app makes once, as a request in a `.http` file or a Postman collection, or as a route of a `MockClient` for Dart tests.
+
+Use it to hand QA every endpoint the app calls, ready to send, or to start the mock backend of a test suite without listing the routes by hand.
+
+```
+api_atlas export --format <http|postman|mock> [path]
+```
+
+| Option | Description |
+|---|---|
+| `--format <format>` | What to write. One of: `http`, `postman`, `mock`. |
+| `-o, --output <file>` | Write to a file instead of stdout. |
+
+### Example
+
+```
+$ api_atlas export --format http
+# Backend calls in example, exported by api_atlas.
+# Fill in the empty variables before sending.
+
+@apiExample = https://api.example.com
+@id =
+
+### POST /v1/orders
+# lib/orders_api.dart:20
+POST {{apiExample}}/v1/orders
+Content-Type: application/json
+
+{}
+
+### GET /v1/orders/{id}
+# lib/orders_api.dart:18
+GET {{apiExample}}/v1/orders/{{id}}
+```
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The export was written, whatever it holds. |
+
+### What is exported
+
+A call made from several places is exported once, with every place it is made from in a comment. Each base URL becomes a variable named after its host, filled in, as `@apiExample` in the example above. A base URL the app reads at runtime, listed as `{BASE_API_URL}`, becomes an empty `BASE_API_URL` variable, and calls with no base URL in the code share an empty `baseUrl`. Path parameters become empty variables too: `/v1/orders/{id}` is sent to `/v1/orders/{{id}}`.
+
+GraphQL operations are sent as a POST to `{{graphqlEndpoint}}` with the document the app sends as the query. In a Postman collection they use the GraphQL body mode. Calls whose method or URL is only known at runtime are not requests: they are listed at the end, or in the collection description, with the code that builds the URL.
+
+The output above is from the `example/` app in the repository. Request bodies are an empty JSON object; api_atlas reads URLs, not payloads.
+
+### Mocks for tests
+
+`--format mock` writes a Dart library with a `mockBackend()` function that returns a `MockClient`. Each REST call is a route that matches the method and path, with placeholders matching any one segment, and answers `{}` with status 200 until you fill in its `TODO`. Any other request gets a 404 naming it, so a test that calls something unexpected fails with a clear message.
+
+Paths under a known host are matched from the start; paths under a base URL set at runtime may follow the base's own path, as in `/api/v1/orders`. The host is not matched. GraphQL operations are not mocked. The file passes `dart format` at the default width, and needs `http` in the dev dependencies.

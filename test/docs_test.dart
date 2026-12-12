@@ -45,7 +45,7 @@ void main() {
   final committed = File('doc/commands.md').readAsStringSync();
 
   test('extracts the four commands and their options', () {
-    expect(reference.commands.map((c) => c.name), ['list', 'check', 'diff', 'usage', 'privacy']);
+    expect(reference.commands.map((c) => c.name), ['list', 'check', 'diff', 'usage', 'privacy', 'export']);
     List<String> options(String command) => [
       for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,
     ];
@@ -54,6 +54,7 @@ void main() {
     expect(options('diff'), ['json', 'md', 'output', 'fail-on-change']);
     expect(options('usage'), ['graphql-schema', 'unused', 'refs', 'json']);
     expect(options('privacy'), ['json', 'md', 'output']);
+    expect(options('export'), ['format', 'output']);
     expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose']);
 
     final check = reference.commands.firstWhere((c) => c.name == 'check');
@@ -65,6 +66,10 @@ void main() {
     final usage = reference.commands.firstWhere((c) => c.name == 'usage');
     expect(usage.usage, 'api_atlas usage (<target> | --unused --graphql-schema <file>) [path]');
     expect(usage.options.firstWhere((o) => o.name == 'refs').isMultiple, isTrue);
+
+    final export = reference.commands.firstWhere((c) => c.name == 'export');
+    expect(export.usage, 'api_atlas export --format <http|postman|mock> [path]');
+    expect(export.options.first.allowed, ['http', 'postman', 'mock']);
   });
 
   test('reads defaults and allowed values from the parser', () {
@@ -113,8 +118,9 @@ void main() {
   });
 
   test('the page has a section and a nav link for each command and fills every slot', () {
+    final template = File('tool/docs/page.html').readAsStringSync();
     final page = renderDocsPage(
-      template: File('tool/docs/page.html').readAsStringSync(),
+      template: template,
       reference: reference,
       readme: File('README.md').readAsStringSync(),
       actionYaml: File('action.yml').readAsStringSync(),
@@ -126,6 +132,9 @@ void main() {
     }
     expect(page, contains('<code>fail-on-change</code>'));
     expect(page, contains('uses: olildu/api_atlas@v0'));
-    expect(page, isNot(matches(RegExp(r'\{\{[a-z-]+\}\}'))));
+    // Only the template's own slots: an example may show `{{id}}`.
+    for (final slot in RegExp(r'\{\{[a-z-]+\}\}').allMatches(template)) {
+      expect(page, isNot(contains(slot[0])));
+    }
   });
 }

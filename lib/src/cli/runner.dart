@@ -10,6 +10,7 @@ import '../workspace/workspace.dart';
 import 'check_command.dart';
 import 'console.dart';
 import 'diff_command.dart';
+import 'export_command.dart';
 import 'list_command.dart';
 import 'privacy_command.dart';
 import 'usage_command.dart';
@@ -50,6 +51,7 @@ class AtlasRunner extends CommandRunner<int> {
     addCommand(DiffCommand(this.console, scanner, refScanner));
     addCommand(UsageCommand(this.console, scanner, refScanner));
     addCommand(PrivacyCommand(this.console, scanner, loader ?? loadWorkspace));
+    addCommand(ExportCommand(this.console, scanner));
   }
 
   final Console console;
