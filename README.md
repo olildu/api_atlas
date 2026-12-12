@@ -17,7 +17,7 @@ POST    /api/rel/block/{userId}          lib/src/model/relation/relation_reposit
 ## Usage
 
 ```
-dart pub global activate --source git https://github.com/olildu/api_atlas
+dart pub global activate api_atlas
 
 api_atlas list [path] [--json | --md | --hosts] [-o file]
 api_atlas diff <base-ref> [path] [--json | --md] [-o file] [--fail-on-change]
