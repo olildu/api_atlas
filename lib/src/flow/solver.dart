@@ -2,20 +2,6 @@ import '../inventory/operation.dart';
 import 'facts.dart';
 import 'template.dart';
 
-/// A function that sends whatever URL its caller gives it, directly or
-/// through other wrappers.
-class Wrapper {
-  const Wrapper({required this.url, required this.method, required this.client, required this.via});
-
-  /// In terms of the wrapper's own parameters.
-  final Template url;
-  final Template? method;
-  final String client;
-
-  /// Wrappers further down, nearest first.
-  final List<String> via;
-}
-
 /// Joins facts from all resolved files, finds wrappers, and turns call sites
 /// into operations.
 class Solver {
@@ -32,6 +18,7 @@ class Solver {
     _calls.addAll(facts.calls);
     _builders.addAll(facts.builders);
     _variables.addAll(facts.variables);
+    wrappers.addAll(facts.declaredWrappers);
   }
 
   /// Finds wrappers until no new ones appear. Returns the number found.

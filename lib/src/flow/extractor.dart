@@ -4,6 +4,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 
 import '../clients/clients.dart';
+import '../clients/retrofit.dart';
 import 'evaluator.dart';
 import 'facts.dart';
 import 'ids.dart';
@@ -22,6 +23,7 @@ FileFacts extractFacts(ResolvedUnitResult unit, {required bool Function(Element)
     },
   );
   unit.unit.accept(_Extractor(unit, facts, evaluator, isWorkspace));
+  collectRetrofit(unit, facts);
   return facts;
 }
 

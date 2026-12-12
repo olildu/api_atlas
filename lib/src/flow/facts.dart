@@ -43,6 +43,20 @@ class CallSite {
   String? methodParamId;
 }
 
+/// A function that sends whatever URL its caller gives it, directly or
+/// through other wrappers.
+class Wrapper {
+  const Wrapper({required this.url, required this.method, required this.client, required this.via});
+
+  /// In terms of the wrapper's own parameters.
+  final Template url;
+  final Template? method;
+  final String client;
+
+  /// Wrappers further down, nearest first.
+  final List<String> via;
+}
+
 /// What one resolved file contributes to the solver.
 class FileFacts {
   final calls = <CallSite>[];
@@ -52,6 +66,10 @@ class FileFacts {
 
   /// Initializers of top-level variables and fields, keyed by id.
   final variables = <String, Template>{};
+
+  /// Wrappers known from declarations alone, such as Retrofit interface
+  /// methods, keyed by the method's id. Their URLs use [Param]s of that method.
+  final declaredWrappers = <String, Wrapper>{};
 
   /// Workspace files declaring something this file refers to.
   final references = <String>{};
