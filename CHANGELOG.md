@@ -1,5 +1,13 @@
 ## Unreleased
 
+- `usage <target>`: who calls an endpoint or selects a GraphQL field, matched exactly with `--graphql-schema`; `--unused` lists schema fields nothing selects, and `--refs` checks earlier versions. Exits with 1 when nothing uses the target.
+- `screens`: the calls each screen leads to, following calls, constructor calls and tear-offs up to the nearest widget, and Blocs to the widgets that name them.
+- `lint`: `call-in-build`, `call-in-loop`, `insecure-http`, `dev-host`, `secret-in-url` and `duplicate-call`, with `--fail-on`. `--json` now includes the query parameter names of each call.
+- `privacy`: first- and third-party hosts with their vendors, and data-collecting SDKs, as text, Markdown or JSON. New `first_party_hosts` key in `api_atlas.yaml`.
+- `export --format http|postman|mock`: the calls as a `.http` file, a Postman collection, or a `MockClient` for tests.
+- `mcp`: a Model Context Protocol server on stdio with tools for all of the above, keeping each project scanned until a Dart file changes.
+- Terminal output: `list` groups calls by backend, merges the same call made from several places, puts unresolved calls last and fits the terminal's width; a progress line replaces `Scanning ...`; `diff`, `--hosts` and the new commands use colour. Piped output stays flat; unresolved calls are now marked `?`, and the summary line reads `175 calls · 7 unresolved · 1,948 files in 14.9 s`.
+- A runtime URL followed by a query string (`'$next?page=2'`) is kept whole instead of being split into a base URL and `/`.
 - GraphQL through `graphql_flutter`: the `Query`, `Mutation` and `Subscription` widgets and the `useQuery`, `useMutation` and `useSubscription` hooks.
 - GraphQL through ferry: `client.request(GGetUserReq(...))` and ferry_flutter's `Operation` widget. The operation is read from the `.graphql` file the request class was generated from (beside it, or above its `__generated__` folder).
 - GraphQL sent as a plain `http` or Dio POST with a `'query'` entry in the body (`jsonEncode({'query': ...})` or a map), when the entry is a GraphQL document or the URL names GraphQL. These are listed as GraphQL operations with the URL as endpoint, instead of one `POST /graphql`.

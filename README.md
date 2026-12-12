@@ -26,11 +26,23 @@ dart pub global activate api_atlas
 api_atlas list [path] [--json | --md | --hosts] [-o file]
 api_atlas diff <base-ref> [path] [--json | --md] [-o file] [--fail-on-change]
 api_atlas check [path] (--openapi <spec> | --graphql-schema <schema>) [--host <host>] [--json | --md] [-o file]
+api_atlas usage <target> [path] [--graphql-schema <schema>] [--refs v1.4,v1.5] [--json]
+api_atlas screens [path] [--json] [-o file]
+api_atlas lint [path] [--fail-on error|warning|info] [--json] [-o file]
+api_atlas privacy [path] [--json | --md] [-o file]
+api_atlas export --format http|postman|mock [path] [-o file]
+api_atlas mcp
 ```
 
 - `list` prints every call with its method, path, base URL, location and the wrapper it goes through. Calls whose URL is only known at runtime are marked with `?` and kept, with the code that builds them. `--hosts` prints one line per host instead, for a quick look at everything the app talks to. On a terminal the list is grouped by backend; piped or written with `-o`, it is one flat line per call.
 - `diff` scans the project as it was at `<base-ref>` (in a temporary git worktree) and prints the calls added, changed and removed since. Calls are compared by method and path, so moving code around is not a change. `--md` prints nothing when nothing changed.
 - `check` compares the calls with an OpenAPI 3 or Swagger 2 spec: calls the spec doesn't have, calls using a method the spec doesn't allow, and spec operations the app never calls. With `--graphql-schema` (SDL or an introspection result), it walks every field each GraphQL operation selects through the schema. It exits with 1 when the app calls something the spec or schema doesn't serve.
+- `usage` answers "who uses this?" before a backend change: every operation and place that calls `GET /users/{id}` or selects `User.email`. With `--graphql-schema --unused` it lists the schema fields nothing selects; with `--refs` it checks earlier versions too, which matters for apps still installed at older versions. It exits with 1 when nothing uses the target.
+- `screens` follows each call up to the widgets that lead to it, through methods, callbacks and Blocs, and lists the calls per screen.
+- `lint` reports calls made in `build`, calls in loops, plain `http://`, development hosts, secrets in query strings and the same call sent from many places.
+- `privacy` lists the hosts the app talks to, first- or third-party with the vendor, and the data-collecting SDKs it depends on: a starting point for Google Play's Data safety form and Apple's privacy details. `first_party_hosts` in `api_atlas.yaml` names your own domains.
+- `export` writes the calls as a `.http` file (VS Code REST Client, JetBrains), a Postman collection, or a Dart `MockClient` for tests.
+- `mcp` runs a Model Context Protocol server on stdio so AI agents can ask all of the above. It keeps each project scanned and scans again only when a Dart file changes. Add it with `claude mcp add api_atlas -- api_atlas mcp`, or `{"command": "api_atlas", "args": ["mcp"]}` in other clients.
 
 The project has to be resolved already (`flutter pub get` or `dart pub get`); api_atlas never runs pub, builds the app or makes network calls. It analyzes with the SDK it runs on, or, as a compiled binary, with `DART_SDK`, the project's Flutter SDK, or the `dart` on `PATH`.
 
@@ -61,6 +73,7 @@ Optional `api_atlas.yaml` next to the pubspec:
 
 ```yaml
 include_packages: [shared_api]        # git or hosted packages to scan with the app
+first_party_hosts: [example.com]      # your own domains, for privacy
 exclude_hosts: [www.google-analytics.com]
 exclude_paths: ['lib/generated/**']
 ```
