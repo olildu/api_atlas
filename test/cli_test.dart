@@ -1,0 +1,96 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:api_atlas/api_atlas.dart';
+import 'package:api_atlas/src/cli/console.dart';
+import 'package:api_atlas/src/cli/runner.dart';
+import 'package:api_atlas/src/version.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late StringBuffer out;
+  late StringBuffer err;
+
+  setUp(() {
+    out = StringBuffer();
+    err = StringBuffer();
+  });
+
+  Future<int> run(List<String> args, {Scanner scanner = scanPath}) => AtlasRunner(
+    console: Console(out: out, err: err),
+    scanner: scanner,
+  ).run(args);
+
+  Future<Inventory> fake(String path) async => Inventory(
+    root: path,
+    operations: const [
+      Operation(
+        method: 'GET',
+        path: '/ping',
+        client: 'http',
+        location: SourceLocation('lib/a.dart', 1, 1),
+        confidence: Confidence.resolved,
+      ),
+    ],
+    stats: const ScanStats(files: 1, filesResolved: 1, rounds: 1, wrappers: 0, elapsed: Duration.zero),
+  );
+
+  test('reports a folder without a pubspec', () async {
+    final dir = await Directory.systemTemp.createTemp('api_atlas_cli');
+    addTearDown(() => dir.delete(recursive: true));
+
+    expect(await run(['list', dir.path]), 66);
+    expect(err.toString(), contains('pubspec.yaml'));
+    expect(err.toString(), isNot(contains('#0')));
+    expect(out.toString(), isEmpty);
+  });
+
+  test('rejects --json with --md', () async {
+    expect(await run(['list', '--json', '--md'], scanner: fake), 64);
+    expect(err.toString(), contains('Use only one of --json and --md.'));
+    expect(out.toString(), isEmpty);
+  });
+
+  test('rejects more than one path', () async {
+    expect(await run(['list', 'a', 'b'], scanner: fake), 64);
+  });
+
+  test('prints only JSON with --json', () async {
+    expect(await run(['list', '--json', 'app'], scanner: fake), 0);
+    final inventory = Inventory.fromJson(jsonDecode(out.toString()) as Map<String, Object?>);
+    expect(inventory.root, 'app');
+    expect(err.toString(), isEmpty);
+  });
+
+  test('defaults the path to the current folder', () async {
+    expect(await run(['list'], scanner: fake), 0);
+    expect(out.toString(), startsWith('GET  /ping  lib/a.dart:1\n'));
+  });
+
+  test('writes to --output', () async {
+    final dir = await Directory.systemTemp.createTemp('api_atlas_cli');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = '${dir.path}/calls.md';
+
+    expect(await run(['list', '--md', '--output', file], scanner: fake), 0);
+    expect(out.toString(), isEmpty);
+    expect(File(file).readAsStringSync(), contains('| GET | `/ping` | `lib/a.dart:1` |  |'));
+  });
+
+  test('prints the version', () async {
+    expect(await run(['--version']), 0);
+    expect(out.toString(), '$packageVersion\n');
+  });
+
+  test('reports internal errors with exit code 70', () async {
+    Future<Inventory> broken(String path) => throw StateError('boom');
+
+    expect(await run(['list'], scanner: broken), 70);
+    expect(err.toString(), contains('boom'));
+    expect(err.toString(), isNot(contains('#0')));
+
+    err.clear();
+    expect(await run(['--verbose', 'list'], scanner: broken), 70);
+    expect(err.toString(), contains('#0'));
+  });
+}

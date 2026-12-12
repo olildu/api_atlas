@@ -1,0 +1,7 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/users", "file": "lib/api.dart", "line": 18, "confidence": "resolved"},
+    {"method": "POST", "path": "/login", "file": "lib/api.dart", "line": 24, "confidence": "resolved"},
+    {"method": "DELETE", "path": "/sessions/{token}", "file": "lib/api.dart", "line": 35, "confidence": "resolved"}
+  ]
+}

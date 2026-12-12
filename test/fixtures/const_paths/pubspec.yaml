@@ -1,0 +1,8 @@
+name: const_paths
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  http: ^1.2.0

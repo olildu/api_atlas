@@ -1,0 +1,131 @@
+import 'dart:io';
+
+import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
+import 'package:analyzer/dart/analysis/results.dart';
+import 'package:analyzer/dart/element/element.dart';
+// A disk-backed summary store is only reachable through the implementation
+// classes. Pinned with the analyzer major version.
+// ignore: implementation_imports
+import 'package:analyzer/src/dart/analysis/analysis_context_collection.dart';
+// ignore: implementation_imports
+import 'package:analyzer/src/dart/analysis/file_byte_store.dart';
+import 'package:glob/glob.dart';
+import 'package:path/path.dart' as p;
+
+import 'flow/extractor.dart';
+import 'flow/solver.dart';
+import 'flow/template.dart';
+import 'inventory/inventory.dart';
+import 'inventory/operation.dart';
+import 'prefilter/token_index.dart';
+import 'workspace/sdk.dart';
+import 'workspace/workspace.dart';
+
+/// Finds every backend call in [workspace].
+///
+/// Files are resolved in rounds: first those that touch an HTTP client, then
+/// those that call a newly found wrapper or declare something a URL refers to.
+Future<Inventory> scan(Workspace workspace) async {
+  final stopwatch = Stopwatch()..start();
+  final collection = AnalysisContextCollectionImpl(
+    includedPaths: workspace.analysisRoots,
+    sdkPath: findSdk(workspace),
+    byteStore: EvictingFileByteStore(_cacheDir(), 512 * 1024 * 1024),
+  );
+  final index = TokenIndex(_analyzedFiles(collection, workspace));
+  final isWorkspace = _workspaceMatcher(workspace);
+  final solver = Solver();
+
+  final resolved = <String>{};
+  var pending = index.seeds();
+  var rounds = 0;
+  while (pending.isNotEmpty) {
+    rounds++;
+    final referenced = <String>{};
+    for (final file in pending) {
+      final result = await collection.contextFor(file).currentSession.getResolvedUnit(file);
+      if (result is! ResolvedUnitResult) continue;
+      final facts = extractFacts(result, isWorkspace: isWorkspace);
+      solver.add(facts);
+      referenced.addAll(facts.references);
+    }
+    resolved.addAll(pending);
+    solver.solve();
+    if (Platform.environment['API_ATLAS_DEBUG'] != null) {
+      stderr.writeln('round $rounds: ${pending.length} files, ${solver.wrappers.length} wrappers');
+    }
+    final wrapperNames = {for (final id in solver.wrappers.keys) shortName(id)};
+    pending = {...referenced.where(index.files.contains), ...index.mentioning(wrapperNames)}.difference(resolved);
+  }
+  await collection.dispose();
+
+  final operations = solver
+      .operations(relative: (file) => p.relative(file, from: workspace.root))
+      .where((o) => !_excludedHost(o, workspace.config.excludeHosts))
+      .toList();
+  return Inventory(
+    root: workspace.root,
+    operations: operations,
+    stats: ScanStats(
+      files: index.files.length,
+      filesResolved: resolved.length,
+      rounds: rounds,
+      wrappers: solver.wrappers.length,
+      elapsed: stopwatch.elapsed,
+    ),
+  );
+}
+
+/// Linked library summaries, shared by every project on the machine. Keeping
+/// them on disk instead of in memory is most of what keeps a scan small, and
+/// makes the second scan of a project much faster.
+String _cacheDir() {
+  final env = Platform.environment;
+  final base =
+      env['API_ATLAS_CACHE'] ??
+      (Platform.isWindows
+          ? p.join(env['LOCALAPPDATA'] ?? Directory.systemTemp.path, 'api_atlas')
+          : p.join(env['XDG_CACHE_HOME'] ?? p.join(env['HOME'] ?? Directory.systemTemp.path, '.cache'), 'api_atlas'));
+  final dir = Directory(p.join(base, 'analyzer'))..createSync(recursive: true);
+  return dir.path;
+}
+
+/// Dart files the project's own analysis options don't exclude, minus
+/// `exclude_paths` from api_atlas.yaml.
+List<String> _analyzedFiles(AnalysisContextCollection collection, Workspace workspace) {
+  final excluded = [for (final pattern in workspace.config.excludePaths) Glob(pattern, context: p.posix)];
+  bool isExcluded(String file) {
+    final relative = p.posix.joinAll(p.split(p.relative(file, from: workspace.root)));
+    return excluded.any((glob) => glob.matches(relative));
+  }
+
+  return [
+    for (final context in collection.contexts)
+      for (final file in context.contextRoot.analyzedFiles())
+        if (file.endsWith('.dart') && !file.endsWith('.freezed.dart') && !isExcluded(file)) file,
+  ];
+}
+
+bool Function(Element) _workspaceMatcher(Workspace workspace) {
+  final names = {for (final pkg in workspace.packages) pkg.name};
+  final cache = <Uri, bool>{};
+  return (element) {
+    final uri = element.library?.uri;
+    if (uri == null) return false;
+    return cache.putIfAbsent(
+      uri,
+      () => switch (uri.scheme) {
+        'package' => names.contains(uri.pathSegments.first),
+        'file' => workspace.analysisRoots.any((root) => p.isWithin(root, uri.toFilePath())),
+        _ => false,
+      },
+    );
+  };
+}
+
+bool _excludedHost(Operation operation, List<String> hosts) {
+  final base = operation.baseUrl;
+  if (base == null || hosts.isEmpty) return false;
+  final host = Uri.tryParse(base)?.host;
+  return host != null && hosts.contains(host);
+}

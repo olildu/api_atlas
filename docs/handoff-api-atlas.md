@@ -258,13 +258,48 @@ api_atlas/
 Start milestone 1 from `spikes/api_atlas_spike/bin/spike.dart`. Keep its evaluation and fixpoint
 logic, split it into the folders above, and drop its trace code until v0.3.
 
+## Milestone 1 results (2026-12-12)
+
+Measured with the compiled binary against `benchmark/expected/` (hand-labelled, 139 Lichess operations
+including external hosts, 9 Compass):
+
+| App | Recall | Precision | Warm | Cold (empty cache) |
+|---|---|---|---|---|
+| Lichess, 536 files | 97.1% (135/139) | 97.8% (135/138) | 2.7 s, 0.75 GB | 9 s, 2.1 GB |
+| Compass, 100 files | 9/9 | 9/9 | under 1 s, 0.1 GB | |
+
+The 4 Lichess misses are the constant-collection weak spot (milestone 2): the aggregator's batch
+map and the connectivity URL list. The 3 extras are the same sites, reported as unresolved with
+their source expression.
+
+What changed from the plan, and why:
+- **Memory was the analyzer's in-memory summary store, not our ASTs.** Dropping ASTs and clearing
+  library contexts between batches changed nothing. A disk-backed `EvictingFileByteStore` in
+  `~/.cache/api_atlas` (`API_ATLAS_CACHE`) cut warm runs from 2.85 GB to 0.75 GB and made them 3x
+  faster. The first scan of a Flutter project still peaks around 2.1 GB while linking the
+  framework; the spec's 1.5 GB target holds only for warm runs. CI should cache that folder.
+- **The pre-filter narrows less than hoped.** Wrappers named `get` or `post` match most files, so
+  Lichess resolves 515 of 536 files. With the disk cache this costs seconds, so it stays simple.
+- **Conditionals, switch expressions, `??` and multi-return helpers keep every alternative**
+  (`Choice` in `template.dart`). Alternatives that put a second URL inside the path are dropped;
+  ones that differ only in base URL are merged, preferring https.
+- **Wrapper rule:** a parameter decides the URL if it comes before any path text, ignoring a
+  leading base URL (`'$_base$path'`, `'https://host$path'`).
+- **Confidence:** a known path with a runtime base URL (`settings.baseUrl + '/sync'`) is
+  `resolved` with base `{baseUrl}`. `heuristic` means no literal path segment or unknown method.
+  `inferred` is unused so far.
+- **SDK lookup for the compiled binary:** `DART_SDK`, the running VM's SDK, the project's Flutter
+  SDK (from its package config), then `dart` on `PATH`.
+- Uses two analyzer implementation classes (`AnalysisContextCollectionImpl`,
+  `EvictingFileByteStore`). Keep the analyzer pinned to 14.x.
+
 ## Milestones
 
 | # | Milestone | Done when |
 |---|---|---|
 | 0 | Re-run competition search; pick name and licence | Decisions recorded here |
 | 0.5 | ✅ Done 2026-12-12: agent benchmark and wrapper-following prototype | Results above |
-| 1 | Workspace loading, pre-filter, rounds-based resolution, inventory model, `list` | Compass 9 of 9 and Lichess at least 95%, under 1.5 GB, from the CLI |
+| 1 | ✅ Done 2026-12-12: workspace loading, pre-filter, rounds-based resolution, inventory model, `list` | Compass 9/9; Lichess 97.1% recall, 97.8% precision; 0.75 GB warm (2.1 GB on the first, cold run). See "Milestone 1 results" |
 | 2 | All v0.1 clients (http, Dio including `Options(method:)`, dart:io, Retrofit annotations) and the known weak spots | Corpus REST recall at least 97% and precision at least 98% |
 | 3 | `diff` with git worktrees and the summary cache, plus markdown PR output | A real Lichess PR that touched an endpoint produces the right comment |
 | 4 | `check --openapi` | Fixture backend spec: unknown, unused and mismatched operations all reported |

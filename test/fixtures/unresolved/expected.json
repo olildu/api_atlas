@@ -1,0 +1,17 @@
+{
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/sync/changes",
+      "file": "lib/sync_service.dart",
+      "line": 27,
+      "confidence": "resolved"
+    },
+    {
+      "method": "POST",
+      "file": "lib/sync_service.dart",
+      "line": 32,
+      "confidence": "heuristic"
+    }
+  ]
+}

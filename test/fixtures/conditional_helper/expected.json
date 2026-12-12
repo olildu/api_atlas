@@ -1,0 +1,6 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/api/puzzle/daily", "file": "lib/puzzle_repository.dart", "line": 11, "confidence": "resolved"},
+    {"method": "POST", "path": "/api/puzzle/{puzzleId}/round", "file": "lib/puzzle_repository.dart", "line": 16, "confidence": "resolved"}
+  ]
+}

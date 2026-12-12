@@ -1,0 +1,6 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/game/export/{gameId}", "file": "lib/abortable_client.dart", "line": 38, "confidence": "resolved"},
+    {"method": "DELETE", "path": "/bookmark/{gameId}", "file": "lib/abortable_client.dart", "line": 43, "confidence": "resolved"}
+  ]
+}

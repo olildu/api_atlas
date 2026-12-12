@@ -1,0 +1,6 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/api/account", "file": "lib/account_repository.dart", "line": 28, "confidence": "resolved"},
+    {"method": "GET", "path": "/api/account/{username}/preferences", "file": "lib/account_repository.dart", "line": 31, "confidence": "resolved"}
+  ]
+}

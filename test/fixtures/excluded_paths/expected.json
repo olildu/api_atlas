@@ -1,0 +1,5 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/me", "file": "lib/profile_api.dart", "line": 4, "confidence": "resolved"}
+  ]
+}

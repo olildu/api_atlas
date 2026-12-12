@@ -1,0 +1,16 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - spikes/**
+    - test/fixtures/**
+    - benchmark/corpus/**
+
+linter:
+  rules:
+    - prefer_final_locals
+    - prefer_single_quotes
+    - unawaited_futures
+
+formatter:
+  page_width: 120

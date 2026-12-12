@@ -1,0 +1,22 @@
+name: api_atlas
+description: Lists every backend call a Flutter or Dart app makes, by reading its source.
+version: 0.0.1
+publish_to: none
+repository: https://github.com/olildu/api_atlas
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  analyzer: ^14.7.0
+  args: ^2.7.0
+  glob: ^2.2.0
+  path: ^1.9.0
+  yaml: ^3.1.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0
+
+executables:
+  api_atlas:

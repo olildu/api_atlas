@@ -1,0 +1,73 @@
+import 'package:analyzer/dart/element/element.dart';
+
+/// A client API that actually sends a request.
+class ClientCall {
+  const ClientCall({required this.client, required this.urlParam, this.methodParam, this.method});
+
+  /// `http`, `dio` or `dart:io`.
+  final String client;
+
+  /// Name of the parameter that receives the URL or path.
+  final String urlParam;
+
+  /// Name of the parameter that receives the HTTP method, when the method
+  /// isn't fixed by the API itself.
+  final String? methodParam;
+
+  final String? method;
+}
+
+const _verbs = {'get', 'post', 'put', 'patch', 'delete', 'head'};
+
+/// Returns how [callee] sends a request, or null if it is not a known client API.
+ClientCall? clientCallFor(ExecutableElement callee) {
+  final library = callee.library.uri.toString();
+  if (library.startsWith('package:http/')) return _http(callee);
+  if (library.startsWith('package:dio/')) return _dio(callee);
+  if (library == 'dart:io' || library == 'dart:_http') return _dartIo(callee);
+  if (callee is ConstructorElement && _isHttpRequest(callee.enclosingElement)) {
+    return _requestConstructor(callee);
+  }
+  return null;
+}
+
+ClientCall? _http(ExecutableElement callee) {
+  final name = callee.name ?? '';
+  if (callee is ConstructorElement) return _requestConstructor(callee);
+  if (_verbs.contains(name)) return ClientCall(client: 'http', urlParam: 'url', method: name.toUpperCase());
+  if (name == 'read' || name == 'readBytes') return const ClientCall(client: 'http', urlParam: 'url', method: 'GET');
+  return null;
+}
+
+ClientCall? _requestConstructor(ConstructorElement ctor) {
+  final params = {for (final p in ctor.formalParameters) p.name};
+  if (!params.contains('url') || !params.contains('method')) return null;
+  return const ClientCall(client: 'http', urlParam: 'url', methodParam: 'method');
+}
+
+bool _isHttpRequest(InterfaceElement type) => type.allSupertypes.any(
+  (t) => t.element.name == 'BaseRequest' && t.element.library.uri.toString().startsWith('package:http/'),
+);
+
+ClientCall? _dio(ExecutableElement callee) {
+  final name = callee.name ?? '';
+  if (_verbs.contains(name)) return ClientCall(client: 'dio', urlParam: 'path', method: name.toUpperCase());
+  if (name.endsWith('Uri')) {
+    final verb = name.substring(0, name.length - 3);
+    if (_verbs.contains(verb)) return ClientCall(client: 'dio', urlParam: 'uri', method: verb.toUpperCase());
+  }
+  return null;
+}
+
+ClientCall? _dartIo(ExecutableElement callee) {
+  if (callee.enclosingElement?.name != 'HttpClient') return null;
+  final name = callee.name ?? '';
+  if (_verbs.contains(name)) return ClientCall(client: 'dart:io', urlParam: 'path', method: name.toUpperCase());
+  if (name == 'open') return const ClientCall(client: 'dart:io', urlParam: 'path', methodParam: 'method');
+  if (name == 'openUrl') return const ClientCall(client: 'dart:io', urlParam: 'url', methodParam: 'method');
+  if (name.endsWith('Url')) {
+    final verb = name.substring(0, name.length - 3);
+    if (_verbs.contains(verb)) return ClientCall(client: 'dart:io', urlParam: 'url', method: verb.toUpperCase());
+  }
+  return null;
+}

@@ -1,0 +1,8 @@
+name: dio_app
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  dio: ^5.4.0

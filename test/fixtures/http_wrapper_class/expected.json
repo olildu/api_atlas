@@ -1,0 +1,7 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/orders/{id}", "file": "lib/order_repository.dart", "line": 18, "confidence": "resolved", "via": ["ApiClient.get"]},
+    {"method": "POST", "path": "/orders", "file": "lib/order_repository.dart", "line": 23, "confidence": "resolved", "via": ["ApiClient.post"]},
+    {"method": "POST", "path": "/orders/{id}/notes", "file": "lib/order_repository.dart", "line": 27, "confidence": "resolved", "via": ["ApiClient.post"]}
+  ]
+}

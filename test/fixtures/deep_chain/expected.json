@@ -1,0 +1,7 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/v1/orders/{id}", "file": "lib/order_repository.dart", "line": 18, "confidence": "resolved", "via": ["OrderService.fetch", "ApiClient.send"]},
+    {"method": "POST", "path": "/v1/carts/{cartId}/checkout", "file": "lib/order_repository.dart", "line": 21, "confidence": "resolved", "via": ["OrderService.submit", "ApiClient.send"]},
+    {"method": "DELETE", "path": "/v1/orders/{id}", "file": "lib/order_repository.dart", "line": 25, "confidence": "resolved", "via": ["OrderService.remove", "ApiClient.send"]}
+  ]
+}

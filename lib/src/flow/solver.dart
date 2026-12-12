@@ -1,0 +1,225 @@
+import '../inventory/operation.dart';
+import 'facts.dart';
+import 'template.dart';
+
+/// A function that sends whatever URL its caller gives it, directly or
+/// through other wrappers.
+class Wrapper {
+  const Wrapper({required this.url, required this.method, required this.client, required this.via});
+
+  /// In terms of the wrapper's own parameters.
+  final Template url;
+  final Template? method;
+  final String client;
+
+  /// Wrappers further down, nearest first.
+  final List<String> via;
+}
+
+/// Joins facts from all resolved files, finds wrappers, and turns call sites
+/// into operations.
+class Solver {
+  final _calls = <CallSite>[];
+  final _builders = <String, Template>{};
+  final _variables = <String, Template>{};
+  final wrappers = <String, Wrapper>{};
+
+  /// Ids of variables and builders that were needed but never seen. The
+  /// caller resolves the files declaring them and tries again.
+  final missing = <String>{};
+
+  void add(FileFacts facts) {
+    _calls.addAll(facts.calls);
+    _builders.addAll(facts.builders);
+    _variables.addAll(facts.variables);
+  }
+
+  /// Finds wrappers until no new ones appear. Returns the number found.
+  int solve() {
+    final before = wrappers.length;
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final site in _calls) {
+        final caller = site.caller;
+        if (caller == null || wrappers.containsKey(caller)) continue;
+        final request = _request(site);
+        if (request == null) continue;
+        if (request.url.startsWithParam || (request.method?.hasParam ?? false)) {
+          wrappers[caller] = Wrapper(
+            url: request.url,
+            method: request.method,
+            client: request.client,
+            via: request.via,
+          );
+          changed = true;
+        }
+      }
+    }
+    return wrappers.length - before;
+  }
+
+  List<Operation> operations({required String Function(String file) relative}) {
+    final byKey = <String, Operation>{};
+    for (final site in _calls) {
+      final request = _request(site);
+      if (request == null) continue;
+      if (site.caller != null && wrappers.containsKey(site.caller) && _isInternal(request)) continue;
+      for (final operation in _operations(site, request, relative(site.file))) {
+        final key = '${operation.key} ${operation.location}';
+        final existing = byKey[key];
+        if (existing == null || _moreSpecific(operation, existing)) byKey[key] = operation;
+      }
+    }
+    return byKey.values.toList()..sort(_byPathThenMethod);
+  }
+
+  /// Alternatives that differ only in base URL are one call. Keep the one that
+  /// names a host, and the secure scheme when a helper picks either.
+  bool _moreSpecific(Operation a, Operation b) {
+    if (b.baseUrl == null) return a.baseUrl != null;
+    return a.baseUrl != null && a.baseUrl!.startsWith('https:') && !b.baseUrl!.startsWith('https:');
+  }
+
+  bool _isInternal(_Request r) => r.url.startsWithParam || (r.method?.hasParam ?? false);
+
+  _Request? _request(CallSite site) {
+    final env = {for (final MapEntry(:key, :value) in site.args.entries) key: resolve(value)};
+    if (site.client case final client?) {
+      final urlParam = site.urlParamId;
+      if (urlParam == null) return null;
+      final method = switch ((client.method, site.methodParamId)) {
+        (final fixed?, _) => Template.text(fixed),
+        (_, final param?) => env[param] ?? Template.hole('method', opaque: true),
+        _ => null,
+      };
+      return _Request(
+        url: env[urlParam] ?? Template.hole('url', opaque: true),
+        method: method,
+        client: client.client,
+        via: const [],
+        urlSource: site.sources[urlParam],
+      );
+    }
+    final wrapper = wrappers[site.callee];
+    if (wrapper == null) return null;
+    final url = wrapper.url.substitute(env);
+    return _Request(
+      url: url,
+      method: wrapper.method?.substitute(env),
+      client: wrapper.client,
+      via: [site.calleeName, ...wrapper.via],
+      urlSource: _sourceOfParam(site, wrapper.url),
+    );
+  }
+
+  String? _sourceOfParam(CallSite site, Template url) {
+    for (final alternative in url.alternatives()) {
+      for (final part in alternative.parts) {
+        if (part is Param) return site.sources[part.id];
+      }
+    }
+    return null;
+  }
+
+  /// Replaces variable references and builder calls with what they evaluate to.
+  Template resolve(Template template, [Set<String> active = const {}]) => template.map(
+    (part) => switch (part) {
+      VarRef(:final id) => _variable(id, active),
+      Call(:final callee, :final args) => _builderCall(callee, args, active),
+      _ => null,
+    },
+  );
+
+  Template _variable(String id, Set<String> active) {
+    if (active.contains(id)) return Template.hole(shortName(id), opaque: true);
+    final value = _variables[id];
+    if (value == null) {
+      missing.add(id);
+      return Template.hole(shortName(id));
+    }
+    return resolve(value, {...active, id});
+  }
+
+  Template _builderCall(String callee, Map<String, Template> args, Set<String> active) {
+    final body = _builders[callee];
+    if (body == null || active.contains(callee)) {
+      if (body == null) missing.add(callee);
+      return Template.hole(shortName(callee), opaque: true);
+    }
+    final env = {for (final MapEntry(:key, :value) in args.entries) key: resolve(value, active)};
+    return resolve(body.substitute(env), {...active, callee});
+  }
+
+  Iterable<Operation> _operations(CallSite site, _Request request, String file) sync* {
+    final methods = request.method?.alternatives() ?? const [Template([])];
+    for (final methodTemplate in methods) {
+      final method = methodTemplate.isPlainText && !methodTemplate.isEmpty
+          ? methodTemplate.render().toUpperCase()
+          : '?';
+      for (final alternative in request.url.alternatives()) {
+        final url = alternative.closed();
+        final (:baseUrl, :path) = _splitUrl(url);
+        if (path.contains('://')) continue;
+        final unresolved = method == '?' || url.isOpaque || !_hasLiteralPath(path);
+        yield Operation(
+          method: method,
+          path: path,
+          baseUrl: baseUrl,
+          client: request.client,
+          location: SourceLocation(file, site.line, site.column),
+          enclosing: site.callerName,
+          via: request.via,
+          confidence: unresolved ? Confidence.heuristic : Confidence.resolved,
+          expression: unresolved ? request.urlSource : null,
+        );
+      }
+    }
+  }
+}
+
+class _Request {
+  const _Request({required this.url, required this.method, required this.client, required this.via, this.urlSource});
+
+  final Template url;
+  final Template? method;
+  final String client;
+  final List<String> via;
+  final String? urlSource;
+}
+
+final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: false);
+
+/// Splits `https://api.example.com/users?x=1` into base URL and path, and
+/// drops the query string. A leading hole followed by a slash, as in
+/// `{baseUrl}/users`, is taken as the base URL.
+({String? baseUrl, String path}) _splitUrl(Template url) {
+  String? baseUrl;
+  var rest = url.render();
+  if (_absolute.firstMatch(rest) case final match?) {
+    baseUrl = match.group(1);
+    rest = match.group(2)!;
+  } else if (url.parts case [Hole(:final name), Text(:final value), ...] when value.startsWith('/')) {
+    baseUrl = '{$name}';
+    rest = rest.substring(name.length + 2);
+  }
+  final query = rest.indexOf('?');
+  if (query >= 0) rest = rest.substring(0, query);
+  rest = rest.replaceFirst(RegExp('^//+'), '/');
+  if (rest.isNotEmpty && !rest.startsWith('/')) rest = '/$rest';
+  if (rest.isEmpty && baseUrl != null) rest = '/';
+  return (baseUrl: baseUrl, path: rest);
+}
+
+/// Whether any segment of [path] is literal text rather than a placeholder.
+bool _hasLiteralPath(String path) =>
+    path.split('/').any((segment) => segment.isNotEmpty && !RegExp(r'^\{[^}]*\}$').hasMatch(segment));
+
+int _byPathThenMethod(Operation a, Operation b) {
+  final byPath = a.path.compareTo(b.path);
+  if (byPath != 0) return byPath;
+  final byMethod = a.method.compareTo(b.method);
+  if (byMethod != 0) return byMethod;
+  final byFile = a.location.path.compareTo(b.location.path);
+  return byFile != 0 ? byFile : a.location.line.compareTo(b.location.line);
+}

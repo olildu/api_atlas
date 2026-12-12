@@ -1,0 +1,278 @@
+# Ground truth: backend HTTP request sites in lichess-org/mobile (commit c1406f4), lib/ only.
+# Format: METHOD /path/template  lib/file.dart:LINE  [# note]
+# Wrappers (not operations): LichessClient/DefaultClient get/post/put/patch/delete/head/read/readBytes,
+#   ClientExtension postRead/readResponse/deleteRead/readJson/readJsonList/readNdJsonList/readNdJsonStream/
+#   postReadJson/postReadNdJsonList (http.dart), Aggregator.readJson/readJsonList/readNdJsonList (aggregator.dart),
+#   downloadFile (http.dart). URL builders inlined: lichessUri, Uri(path:), Uri.https, _explorerUri,
+#   maiaWeightsUrl, lichessAssetUrl.
+# kLichessHost = lichess.dev (relative paths below). Other hosts (defaults from lib/src/constants.dart):
+#   CDN kLichessCDNHost = https://lichess.org, explorer explorer.lichess.org, tablebase tablebase.lichess.org,
+#   external engine https://engine.lichess.ovh.
+# Broadcast repository builds some paths without a leading slash ('api/broadcast/...'); normalized to '/...'.
+
+# lib/src/model/account/account_repository.dart
+GET /api/account  lib/src/model/account/account_repository.dart:34  # via aggregator
+POST /account/profile  lib/src/model/account/account_repository.dart:43
+GET /api/account/playing  lib/src/model/account/account_repository.dart:47  # via aggregator
+GET /api/account/preferences  lib/src/model/account/account_repository.dart:63
+POST /api/account/preferences/{prefKey}  lib/src/model/account/account_repository.dart:74
+POST /bookmark/{id}  lib/src/model/account/account_repository.dart:80
+POST /account/close  lib/src/model/account/account_repository.dart:90
+POST /account/delete  lib/src/model/account/account_repository.dart:104
+
+# lib/src/model/account/flair_provider.dart
+GET https://lichess.org/assets/_{hash}/flair/list.txt  lib/src/model/account/flair_provider.dart:8  # external (CDN, lichessAssetUrl; _assetHash is '_' + a random cache-busting string)
+
+# lib/src/model/auth/auth_repository.dart
+POST /auth/mobile-code/email  lib/src/model/auth/auth_repository.dart:99
+POST /auth/mobile-code/bearer  lib/src/model/auth/auth_repository.dart:127
+GET /api/account  lib/src/model/auth/auth_repository.dart:158
+DELETE /api/token  lib/src/model/auth/auth_repository.dart:168
+DELETE /api/token  lib/src/model/auth/auth_repository.dart:176
+POST /api/token/test  lib/src/model/auth/auth_repository.dart:192
+
+# lib/src/model/blog/blog_repository.dart
+GET /api/blog/carousel  lib/src/model/blog/blog_repository.dart:17
+
+# lib/src/model/board_editor/board_vision.dart
+GET https://lichess.org/assets/lifat/vision/chessq-lite-v6-int8.onnx  lib/src/model/board_editor/board_vision.dart:97  # external (CDN, downloadFile; file name is const _modelFileName)
+
+# lib/src/model/broadcast/broadcast_repository.dart
+GET /api/broadcast/top  lib/src/model/broadcast/broadcast_repository.dart:24  # via aggregator
+GET /api/broadcast/search  lib/src/model/broadcast/broadcast_repository.dart:31
+GET /api/broadcast/{broadcastTournamentId}  lib/src/model/broadcast/broadcast_repository.dart:41  # built without leading slash
+GET /api/broadcast/-/-/{broadcastRoundId}  lib/src/model/broadcast/broadcast_repository.dart:48  # built without leading slash
+GET /api/study/{roundId}/{gameId}.pgn  lib/src/model/broadcast/broadcast_repository.dart:63  # built without leading slash
+GET /broadcast/{tournamentId}/players  lib/src/model/broadcast/broadcast_repository.dart:70
+GET /broadcast/{tournamentId}/players/{playerId}  lib/src/model/broadcast/broadcast_repository.dart:80  # built without leading slash
+GET /broadcast/{roundId}/teams  lib/src/model/broadcast/broadcast_repository.dart:87  # built without leading slash
+GET /broadcast/{tournamentId}/teams/standings  lib/src/model/broadcast/broadcast_repository.dart:95  # built without leading slash
+GET /api/broadcast/calendar/{year}/{month}  lib/src/model/broadcast/broadcast_repository.dart:102
+POST /broadcast/{tournamentId}/subscribe  lib/src/model/broadcast/broadcast_repository.dart:121
+POST /fide/{fideId}/follow  lib/src/model/broadcast/broadcast_repository.dart:133
+
+# lib/src/model/challenge/challenge_repository.dart
+GET /api/challenge  lib/src/model/challenge/challenge_repository.dart:24  # via aggregator
+GET /api/challenge/{id}/show  lib/src/model/challenge/challenge_repository.dart:38
+POST /api/challenge/{id}  lib/src/model/challenge/challenge_repository.dart:43  # ${challengeReq.destUser?.id ?? 'open'}
+POST /api/challenge/open  lib/src/model/challenge/challenge_repository.dart:43  # destUser?.id ?? 'open': open challenge
+POST /api/challenge/{id}/accept  lib/src/model/challenge/challenge_repository.dart:68
+POST /api/challenge/{id}/decline  lib/src/model/challenge/challenge_repository.dart:73
+POST /api/challenge/{id}/cancel  lib/src/model/challenge/challenge_repository.dart:78
+POST /challenge/rematch-of/{id}  lib/src/model/challenge/challenge_repository.dart:83
+
+# lib/src/model/chat/chat_mixin.dart
+POST /report/flag  lib/src/model/chat/chat_mixin.dart:125
+
+# lib/src/model/common/preloaded_data.dart
+POST /api/token/test  lib/src/model/common/preloaded_data.dart:64
+
+# lib/src/model/engine/external_engine_repository.dart
+GET /api/external-engine  lib/src/model/engine/external_engine_repository.dart:49
+
+# lib/src/model/engine/external_engine_transport.dart
+POST https://engine.lichess.ovh/api/external-engine/{id}/analyse  lib/src/model/engine/external_engine_transport.dart:188  # external (Request ctor; sent at :211)
+
+# lib/src/model/explorer/opening_explorer_repository.dart
+GET https://explorer.lichess.org/masters  lib/src/model/explorer/opening_explorer_repository.dart:108  # external
+GET https://explorer.lichess.org/lichess  lib/src/model/explorer/opening_explorer_repository.dart:131  # external
+GET https://explorer.lichess.org/player  lib/src/model/explorer/opening_explorer_repository.dart:158  # external (readNdJsonStream)
+
+# lib/src/model/explorer/tablebase_repository.dart
+GET https://tablebase.lichess.org/standard  lib/src/model/explorer/tablebase_repository.dart:32  # external # conditional (_tablebasePath switch)
+GET https://tablebase.lichess.org/atomic  lib/src/model/explorer/tablebase_repository.dart:32  # external # conditional (_tablebasePath switch)
+GET https://tablebase.lichess.org/antichess  lib/src/model/explorer/tablebase_repository.dart:32  # external # conditional (_tablebasePath switch)
+
+# lib/src/model/game/game_repository.dart
+GET /game/export/{id}  lib/src/model/game/game_repository.dart:30
+POST /game/{id}/request-analysis  lib/src/model/game/game_repository.dart:55
+GET /api/games/user/{userId}  lib/src/model/game/game_repository.dart:70  # via aggregator
+GET /api/games/export/bookmarks  lib/src/model/game/game_repository.dart:109
+GET /api/mobile/my-games  lib/src/model/game/game_repository.dart:143
+POST /api/games/export/_ids  lib/src/model/game/game_repository.dart:150
+POST /game/{gameId}/forecasts/{uci}  lib/src/model/game/game_repository.dart:168  # conditional
+POST /game/{gameId}/forecasts  lib/src/model/game/game_repository.dart:168  # conditional
+GET /game/{id}/forecasts  lib/src/model/game/game_repository.dart:172
+
+# lib/src/model/lobby/lobby_repository.dart
+POST /api/board/seek  lib/src/model/lobby/lobby_repository.dart:37
+DELETE /api/board/seek  lib/src/model/lobby/lobby_repository.dart:42
+GET /lobby/seeks  lib/src/model/lobby/lobby_repository.dart:51
+
+# lib/src/model/message/message_repository.dart
+GET /inbox/unread-count  lib/src/model/message/message_repository.dart:25  # via aggregator
+GET /inbox/unread-count  lib/src/model/message/message_repository.dart:35  # via aggregator
+GET /inbox  lib/src/model/message/message_repository.dart:44
+GET /inbox/{userId}  lib/src/model/message/message_repository.dart:52
+GET /inbox/{userId}  lib/src/model/message/message_repository.dart:60
+GET /inbox/search  lib/src/model/message/message_repository.dart:71
+
+# lib/src/model/puzzle/puzzle_repository.dart
+GET /api/puzzle/batch/{key}  lib/src/model/puzzle/puzzle_repository.dart:36
+POST /api/puzzle/batch/{key}  lib/src/model/puzzle/puzzle_repository.dart:51
+GET /api/puzzle/{id}  lib/src/model/puzzle/puzzle_repository.dart:65
+GET /api/streak  lib/src/model/puzzle/puzzle_repository.dart:69
+POST /api/streak/{run}  lib/src/model/puzzle/puzzle_repository.dart:83
+GET /api/storm  lib/src/model/puzzle/puzzle_repository.dart:87
+POST /storm  lib/src/model/puzzle/puzzle_repository.dart:112
+GET /api/puzzle/daily  lib/src/model/puzzle/puzzle_repository.dart:127
+GET /api/puzzle/dashboard/{days}  lib/src/model/puzzle/puzzle_repository.dart:133
+GET /api/puzzle/activity  lib/src/model/puzzle/puzzle_repository.dart:140
+GET /api/storm/dashboard/{userId}  lib/src/model/puzzle/puzzle_repository.dart:153
+GET /training/themes  lib/src/model/puzzle/puzzle_repository.dart:160
+GET /training/openings  lib/src/model/puzzle/puzzle_repository.dart:168
+GET /api/puzzle/replay/{days}/{theme}  lib/src/model/puzzle/puzzle_repository.dart:178
+
+# lib/src/model/relation/relation_repository.dart
+GET /api/rel/following  lib/src/model/relation/relation_repository.dart:22
+GET /api/mobile/following  lib/src/model/relation/relation_repository.dart:34  # via aggregator
+POST /api/rel/follow/{userId}  lib/src/model/relation/relation_repository.dart:42
+POST /api/rel/unfollow/{userId}  lib/src/model/relation/relation_repository.dart:47
+POST /api/rel/block/{userId}  lib/src/model/relation/relation_repository.dart:52
+POST /api/rel/unblock/{userId}  lib/src/model/relation/relation_repository.dart:57
+POST /inbox/{userId}/delete  lib/src/model/relation/relation_repository.dart:62
+
+# lib/src/model/study/study_repository.dart
+GET /study/{path}  lib/src/model/study/study_repository.dart:46  # _requestStudies(path:) supplies the tail; callers pass '{name}/{name}' or 'search'
+GET /study/{id}/{chapterId}  lib/src/model/study/study_repository.dart:67  # conditional
+GET /study/{id}  lib/src/model/study/study_repository.dart:67  # conditional
+GET /api/study/{id}/{id}.pgn  lib/src/model/study/study_repository.dart:76  # second hole is ${chapterId ?? study.chapter.id}
+GET /api/study/{id}.pgn  lib/src/model/study/study_repository.dart:88
+POST /api/study/{studyId}/import-pgn  lib/src/model/study/study_repository.dart:102
+DELETE /api/study/{studyId}/{chapterId}  lib/src/model/study/study_repository.dart:119
+POST /api/study  lib/src/model/study/study_repository.dart:126
+
+# lib/src/model/team/team_repository.dart
+GET /team/updates  lib/src/model/team/team_repository.dart:12
+GET /team/updates/{teamId}  lib/src/model/team/team_repository.dart:20
+POST /team/{teamId}/subscribe  lib/src/model/team/team_repository.dart:28
+
+# lib/src/model/tournament/tournament_repository.dart
+GET /tournament/featured  lib/src/model/tournament/tournament_repository.dart:19  # via aggregator
+GET /api/tournament  lib/src/model/tournament/tournament_repository.dart:27
+GET /api/tournament/{id}  lib/src/model/tournament/tournament_repository.dart:41
+GET /tournament/{tournamentId}/player/{userId}  lib/src/model/tournament/tournament_repository.dart:49
+GET /tournament/{tournamentId}/team/{teamId}  lib/src/model/tournament/tournament_repository.dart:57
+GET /api/tournament/{id}/teams  lib/src/model/tournament/tournament_repository.dart:65
+GET /api/tournament/{id}/games  lib/src/model/tournament/tournament_repository.dart:74  # downloadFile via defaultClient
+GET /api/tournament/{id}  lib/src/model/tournament/tournament_repository.dart:82  # one site: tournament.reloadEndpoint (server-provided) ?? '/api/tournament/${tournament.id}'; the literal fallback is the labelled form
+GET /tournament/{id}/standing/{page}  lib/src/model/tournament/tournament_repository.dart:96
+POST /api/tournament/{id}/join  lib/src/model/tournament/tournament_repository.dart:104
+POST /api/tournament/{id}/withdraw  lib/src/model/tournament/tournament_repository.dart:112
+
+# lib/src/model/tv/tv_repository.dart
+GET /api/tv/channels  lib/src/model/tv/tv_repository.dart:23  # via aggregator
+
+# lib/src/model/user/user_repository.dart
+GET /api/mobile/profile/{id}  lib/src/model/user/user_repository.dart:36
+GET /api/user/{id}  lib/src/model/user/user_repository.dart:75
+GET /api/bot/online  lib/src/model/user/user_repository.dart:82
+GET /api/user/{id}/perf/{name}  lib/src/model/user/user_repository.dart:89
+GET /api/user/{id}/current-game  lib/src/model/user/user_repository.dart:97
+GET /api/users/status  lib/src/model/user/user_repository.dart:105
+GET /api/crosstable/{id1}/{id2}  lib/src/model/user/user_repository.dart:112
+GET /api/user/{id}/activity  lib/src/model/user/user_repository.dart:119
+GET /api/streamer/live  lib/src/model/user/user_repository.dart:123  # via aggregator
+GET /api/player/top/1/standard  lib/src/model/user/user_repository.dart:130
+GET /api/player  lib/src/model/user/user_repository.dart:134
+GET /api/player/autocomplete  lib/src/model/user/user_repository.dart:138
+GET /api/player/autocomplete  lib/src/model/user/user_repository.dart:151  # client.read
+GET /api/user/{id}/rating-history  lib/src/model/user/user_repository.dart:161
+
+# lib/src/network/aggregator.dart
+GET /api/mobile/home  lib/src/network/aggregator.dart:14  # batch (aggregated target; sent at :155)
+GET /api/mobile/watch  lib/src/network/aggregator.dart:15  # batch (aggregated target; sent at :155)
+
+# lib/src/network/connectivity.dart
+HEAD https://www.gstatic.com/generate_204  lib/src/network/connectivity.dart:288  # external (internetCheckUris[0])
+HEAD https://lichess.org/assets/logo/lichess-favicon-32.png  lib/src/network/connectivity.dart:288  # external (CDN, internetCheckUris[1])
+
+# lib/src/network/socket_host.dart
+GET /api/mobile/sockets  lib/src/network/socket_host.dart:172
+
+# lib/src/service/game_share_service.dart
+GET /game/export/{id}  lib/src/service/game_share_service.dart:22
+GET /game/export/{id}  lib/src/service/game_share_service.dart:35
+GET https://lichess.org/export/fen.gif  lib/src/service/game_share_service.dart:49  # external (CDN)
+GET https://lichess.org/game/export/gif/{name}/{id}.gif  lib/src/service/game_share_service.dart:82  # external (CDN)
+GET /study/{id}/{chapterId}.gif  lib/src/service/game_share_service.dart:105
+
+# lib/src/service/notification_service.dart
+POST /mobile/unregister  lib/src/service/notification_service.dart:383
+POST /mobile/register/firebase/{token}  lib/src/service/notification_service.dart:400
+
+# lib/src/service/weights_service.dart
+GET https://lichess.org/assets/lifat/nnue/nn-1a298aa575a0.nnue  lib/src/service/weights_service.dart:151  # external (CDN, downloadFile; nnueUrl in engine_utils.dart:20, Stockfish.latestNNUE const from multistockfish 0.7.1)
+GET https://lichess.org/assets/lifat/maia/maia-{rating}.pb.gz  lib/src/service/weights_service.dart:427  # external (CDN, downloadFile; maiaWeightsUrl in engine_utils.dart:58, MaiaRating.fileName getter)
+
+# lib/src/utils/http_network_image.dart
+GET ?  lib/src/utils/http_network_image.dart:43  # unresolved: image loader, URL is the HttpNetworkImage.url field (flair/flag CDN images, blog/broadcast images from server data)
+
+# lib/src/view/explorer/opening_explorer_widgets.dart
+GET /import/master/{id}/{name}  lib/src/view/explorer/opening_explorer_widgets.dart:446
+
+# Excluded sites
+# lib/src/network/http.dart:68  lichessGameUri '/game/$id/...'  — URL builder, only used for PGN Site header and share links
+# lib/src/network/http.dart:74  lichessUri('/').host  — host extraction, no request
+# lib/src/network/http.dart:353  client.send(Request('GET', url))  — inside downloadFile wrapper
+# lib/src/network/http.dart:645,768,875,960  Request/AbortableRequest(...)  — inside client wrappers
+# lib/src/network/aggregator.dart:81,91,101,155  client.readJson/readJsonList/readNdJsonList(url/group.key)  — inside aggregator wrapper (targets labelled at :14/:15)
+# lib/src/model/auth/auth_repository.dart:69  lichessUri('/oauth')  — OAuth authorize endpoint opened in system browser via flutter_appauth
+# lib/src/model/auth/auth_repository.dart:70  lichessUri('/api/token')  — OAuth token endpoint handed to flutter_appauth (native code exchange, not a Dart HTTP sink)
+# lib/src/model/puzzle/puzzle_controller.dart:403  lichessUri('/training/{id}')  — PGN Site header string
+# lib/src/model/game/game.dart:212  lichessGameUri(gameId)  — PGN Site header string
+# lib/src/model/log/http_log_storage.dart:150  Uri.parse(url)  — deserializing logged URL
+# lib/src/view/settings/http_log_screen.dart:170  Uri(path: ...)  — display only
+# lib/src/service/app_links_service.dart:281,491,493,500,514  Uri.tryParse/lichessUri('').resolve/Uri.parse  — deep-link parsing / launchUrl
+# lib/src/model/notifications/notifications.dart:145  Uri.tryParse(rawUrl)  — notification payload parsing
+# lib/src/model/blog/blog.dart:32,33  Uri.parse/tryParse  — JSON field parsing (image url later goes to HttpNetworkImage)
+# lib/src/model/broadcast/broadcast_repository.dart:185-187  Uri.tryParse  — JSON field parsing (links)
+# lib/src/model/user/profile.dart:50,72  Uri.tryParse  — profile link parsing
+# lib/src/view/home/blog_carousel.dart:148  Uri()  — placeholder model value
+# lib/src/view/home/blog_carousel.dart:241  launchUrl(lichessUri(post.url))  — browser
+# lib/src/view/home/home_tab_screen.dart:220,230,552  launchUrl(...)  — browser
+# lib/src/view/settings/account_preferences_screen.dart:254,280,288  launchUrl(lichessUri('/account/...'))  — browser
+# lib/src/view/settings/settings_screen.dart:240,241,246  launchUrl(store URLs)  — browser
+# lib/src/view/account/account_menu.dart:227,331,513,524,535,546,562,573,584,595  launchUrl(...)  — browser
+# lib/src/view/more/more_tab_screen.dart:211  launchUrl('https://lichess.org/patron')  — browser
+# lib/src/view/team/team_updates_screen.dart:76  launchUrl(lichessUri('/team/all'))  — browser
+# lib/src/view/auth/email_login_screen.dart:232  launchUrl(lichessUri('/signup'))  — browser
+# lib/src/view/user/user_screen.dart:303  launchUrl(lichessUri('/report', ...))  — browser
+# lib/src/view/watch/streamer_screen.dart:56  launchUrl(Uri.parse(url))  — browser
+# lib/src/view/explorer/opening_explorer_widgets.dart:38  launchUrl('https://lichess.org/opening/...')  — browser
+# lib/src/widgets/game_summary_table.dart:87  launchUrl('https://lichess.org/page/accuracy')  — browser
+# lib/src/widgets/misc.dart:80  launchUrl('https://lichess.org/features')  — browser
+# lib/src/widgets/feedback.dart:63  launchUrl('https://lichess.org/lag')  — browser
+# lib/src/widgets/server_outage_display.dart:58,83,88,93  launchUrl(social URLs)  — browser
+# lib/src/service/recap_service.dart:24  launchUrl(lichessUri('recap'))  — browser
+# lib/src/view/study/study_screen.dart:153,161,201  lichessUri('/study/...')  — share links
+# lib/src/view/tournament/tournament_screen.dart:233  lichessUri('/tournament/$id')  — share link
+# lib/src/view/puzzle/puzzle_screen.dart:752  lichessUri('/training/...')  — share text
+# lib/src/view/puzzle/streak_screen.dart:419  lichessUri('/training/...')  — share text
+# lib/src/view/account/profile_screen.dart:112  lichessUri('/@/...')  — share link
+# lib/src/view/user/user_screen.dart:116  lichessUri('/@/...')  — share link
+# lib/src/view/game/game_list_tile.dart:348  lichessGameUri(...)  — share link
+# lib/src/view/game/game_common_widgets.dart:77  lichessGameUri(...)  — share link
+# lib/src/view/broadcast/broadcast_share_menu.dart:19,28,38  lichessUri('/broadcast/...')  — share links (incl. .pgn)
+# lib/src/view/broadcast/broadcast_player_results_screen.dart:163  lichessUri('/broadcast/...')  — share link
+# lib/src/view/broadcast/broadcast_game_screen.dart:162  lichessUri('/broadcast/...')  — share link
+# lib/src/network/socket.dart:29  kDefaultSocketRoute '/socket/v5'  — websocket route
+# lib/src/network/socket.dart:78  Uri(scheme: ws/wss, ...) in lichessWSUri  — websocket URL builder
+# lib/src/network/socket.dart:850,1011  Uri(path: kDefaultSocketRoute)  — websocket route
+# lib/src/network/socket.dart:1217,1226  Uri.parse(url) for CupertinoWebSocket/OkHttpWebSocket.connect  — websocket
+# lib/src/network/cupertino_web_socket.dart:142  webSocketTaskWithRequest(request)  — websocket
+# lib/src/model/study/study_controller.dart:106  Uri(path: '/study/{id}/socket/v6')  — websocket route
+# lib/src/model/relation/online_friends.dart:31  Uri(path: kDefaultSocketRoute)  — websocket route
+# lib/src/model/analysis/analysis_controller.dart:134  Uri(path: '/analysis/socket/v5')  — websocket route
+# lib/src/model/puzzle/puzzle_controller.dart:37  Uri(path: '/analysis/socket/v5')  — websocket route
+# lib/src/model/tournament/tournament_controller.dart:43  Uri(path: '/tournament/{id}/socket/v6')  — websocket route
+# lib/src/model/tv/live_tv_channels.dart:54  Uri(path: kDefaultSocketRoute)  — websocket route
+# lib/src/model/game/game_controller.dart:114  Uri(path: '/play/{gameFullId}/v6')  — websocket route
+# lib/src/model/tv/tv_game_controller.dart:92  Uri(path: '/watch/{id}/{name}/v6')  — websocket route
+# lib/src/model/broadcast/broadcast_round_controller.dart:59  Uri(path: 'study/{broadcastRoundId}/socket/v6')  — websocket route
+# lib/src/model/broadcast/broadcast_analysis_controller.dart:52  Uri(path: 'study/{broadcastRoundId}/socket/v6')  — websocket route
+# lib/src/model/message/conversation_controller.dart:113  Uri(path: kDefaultSocketRoute)  — websocket route
+# lib/src/view/play/correspondence_challenges_screen.dart:46  Uri(path: '/lobby/socket/v5')  — websocket route
+# lib/src/service/create_game_service.dart:65  Uri(path: '/lobby/socket/v5')  — websocket route
+# lib/src/service/create_game_service.dart:147,224  Uri(path: '/challenge/{id}/socket/v5')  — websocket route
+# lib/src/service/server_analysis_service.dart:120  Uri(path: '/watch/.../v6' | '/study/.../socket/v6')  — websocket route

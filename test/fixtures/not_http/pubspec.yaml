@@ -1,0 +1,5 @@
+name: not_http
+publish_to: none
+
+environment:
+  sdk: ^3.6.0

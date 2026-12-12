@@ -1,0 +1,9 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/v2/profile", "file": "lib/profile_api.dart", "line": 16, "confidence": "resolved"},
+    {"method": "PUT", "path": "/v2/profile/settings", "file": "lib/profile_api.dart", "line": 21, "confidence": "resolved"},
+    {"method": "GET", "path": "/v2/notifications", "file": "lib/profile_api.dart", "line": 25, "confidence": "resolved"},
+    {"method": "POST", "path": "/v2/devices", "file": "lib/profile_api.dart", "line": 30, "confidence": "resolved"},
+    {"method": "DELETE", "path": "/v2/devices/{deviceId}", "file": "lib/profile_api.dart", "line": 34, "confidence": "resolved"}
+  ]
+}

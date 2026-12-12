@@ -1,0 +1,7 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/health", "file": "lib/booking_api.dart", "line": 12, "confidence": "resolved"},
+    {"method": "POST", "path": "/booking", "file": "lib/booking_api.dart", "line": 20, "confidence": "resolved"},
+    {"method": "PATCH", "path": "/booking/{id}", "file": "lib/booking_api.dart", "line": 32, "confidence": "resolved"}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/products", "file": "lib/catalog_api.dart", "line": 23, "confidence": "resolved"},
+    {"method": "DELETE", "path": "/products/{id}", "file": "lib/catalog_api.dart", "line": 30, "confidence": "resolved"}
+  ]
+}

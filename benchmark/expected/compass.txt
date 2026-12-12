@@ -1,0 +1,19 @@
+# Compass (flutter/samples 6e54d90, compass_app/app), lib/ only.
+# Every request goes through dart:io HttpClient in ApiClient or AuthApiClient. The
+# repositories call these methods with no URL arguments, so each operation sits in the
+# client method itself.
+
+GET /continent  lib/data/services/api/api_client.dart:44
+GET /destination  lib/data/services/api/api_client.dart:66
+GET /destination/{ref}/activity  lib/data/services/api/api_client.dart:88
+GET /booking  lib/data/services/api/api_client.dart:115
+GET /booking/{id}  lib/data/services/api/api_client.dart:138
+POST /booking  lib/data/services/api/api_client.dart:158
+GET /user  lib/data/services/api/api_client.dart:179
+DELETE /booking/{id}  lib/data/services/api/api_client.dart:199
+POST /login  lib/data/services/api/auth_api_client.dart:25
+
+# Excluded sites
+# Image URLs (https://rstr.in/...) in local_data_service.dart, tilted_cards.dart and the
+# widgets that render them are fetched by CachedNetworkImage, not by app code: they are
+# asset downloads by a widget library, not backend calls.
