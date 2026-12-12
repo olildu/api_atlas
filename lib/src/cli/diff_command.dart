@@ -5,6 +5,7 @@ import 'package:args/command_runner.dart';
 import '../diff/diff.dart';
 import '../diff/render.dart';
 import '../inventory/inventory.dart';
+import '../out/style.dart';
 import 'console.dart';
 import 'docs.dart';
 import 'runner.dart';
@@ -92,9 +93,7 @@ Changed
       _ => usageException('Give a git ref and at most one path.'),
     };
 
-    if (console.errIsTerminal) console.err.writeln('Scanning $path at $ref ...');
     final base = await refScanner(path, ref);
-    if (console.errIsTerminal) console.err.writeln('Scanning $path ...');
     final head = await scanner(path);
     final diff = InventoryDiff.between(base, head);
 
@@ -102,7 +101,7 @@ Changed
         ? renderDiffJson(diff)
         : results.flag('md')
         ? renderDiffMarkdown(diff)
-        : renderDiffText(diff);
+        : renderDiffText(diff, style: Style(color: results.option('output') == null && console.color));
     final output = results.option('output');
     if (output == null) {
       console.out.write(text);

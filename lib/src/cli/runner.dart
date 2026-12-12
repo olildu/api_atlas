@@ -15,12 +15,28 @@ import 'list_command.dart';
 /// Builds the inventory for the workspace at a path.
 typedef Scanner = Future<Inventory> Function(String path);
 
-Future<Inventory> scanPath(String path) async => scan(await loadWorkspace(path));
+Future<Inventory> scanPath(String path, {void Function(String status)? onProgress}) async =>
+    scan(await loadWorkspace(path), onProgress: onProgress);
 
 class AtlasRunner extends CommandRunner<int> {
-  AtlasRunner({Console? console, Scanner scanner = scanPath, RefScanner refScanner = scanAtRef})
+  AtlasRunner({Console? console, Scanner? scanner, RefScanner? refScanner})
     : console = console ?? Console.io(),
       super('api_atlas', 'Lists every backend call a Flutter or Dart app makes, by reading its source.') {
+    final status = this.console.status;
+    scanner ??= (path) async {
+      try {
+        return await scanPath(path, onProgress: status.update);
+      } finally {
+        status.clear();
+      }
+    };
+    refScanner ??= (path, ref) async {
+      try {
+        return await scanAtRef(path, ref, onProgress: (s) => status.update('$s at $ref'));
+      } finally {
+        status.clear();
+      }
+    };
     argParser
       ..addFlag('version', negatable: false, help: 'Print the version.')
       ..addFlag('verbose', abbr: 'v', negatable: false, help: 'Show stack traces for internal errors.');

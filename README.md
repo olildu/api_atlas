@@ -28,7 +28,7 @@ api_atlas diff <base-ref> [path] [--json | --md] [-o file] [--fail-on-change]
 api_atlas check [path] (--openapi <spec> | --graphql-schema <schema>) [--host <host>] [--json | --md] [-o file]
 ```
 
-- `list` prints every call with its method, path, base URL, location and the wrapper it goes through. Calls whose URL is only known at runtime are marked with `*` and kept, with the code that builds them. `--hosts` prints one line per host instead, for a quick look at everything the app talks to.
+- `list` prints every call with its method, path, base URL, location and the wrapper it goes through. Calls whose URL is only known at runtime are marked with `?` and kept, with the code that builds them. `--hosts` prints one line per host instead, for a quick look at everything the app talks to. On a terminal the list is grouped by backend; piped or written with `-o`, it is one flat line per call.
 - `diff` scans the project as it was at `<base-ref>` (in a temporary git worktree) and prints the calls added, changed and removed since. Calls are compared by method and path, so moving code around is not a change. `--md` prints nothing when nothing changed.
 - `check` compares the calls with an OpenAPI 3 or Swagger 2 spec: calls the spec doesn't have, calls using a method the spec doesn't allow, and spec operations the app never calls. With `--graphql-schema` (SDL or an introspection result), it walks every field each GraphQL operation selects through the schema. It exits with 1 when the app calls something the spec or schema doesn't serve.
 

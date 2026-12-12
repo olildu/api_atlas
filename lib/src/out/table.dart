@@ -4,7 +4,7 @@ import '../inventory/inventory.dart';
 import '../inventory/operation.dart';
 import 'summary.dart';
 
-/// Plain-text table for terminals. Heuristic operations get a `*` after the
+/// Plain-text table for terminals. Heuristic operations get a `?` after the
 /// path. With [color], methods are coloured and heuristic paths dimmed.
 String renderTable(Inventory inventory, {bool color = false}) {
   final rows = [for (final op in inventory.operations) _row(op)];
@@ -33,7 +33,7 @@ typedef _Row = ({Operation op, List<String> cells});
 _Row _row(Operation op) {
   final heuristic = op.confidence == Confidence.heuristic;
   final path = op.path.isEmpty ? '(unresolved)' : op.target;
-  return (op: op, cells: [op.method, heuristic ? '$path *' : path, '${op.location}', ?op.via.firstOrNull]);
+  return (op: op, cells: [op.method, heuristic ? '$path ?' : path, '${op.location}', ?op.via.firstOrNull]);
 }
 
 String _paint(int column, _Row row, String text) {

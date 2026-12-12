@@ -13,7 +13,7 @@ import '../workspace/workspace.dart';
 /// with the current checkout's `package_config.json` files, copied in, so
 /// nothing runs `pub get`; a dependency that changed between the two refs is
 /// analyzed at its current version.
-Future<Inventory> scanAtRef(String path, String ref) async {
+Future<Inventory> scanAtRef(String path, String ref, {void Function(String status)? onProgress}) async {
   final root = p.normalize(p.absolute(path));
   final gitRoot = Directory((await _git(root, ['rev-parse', '--show-toplevel'])).trim()).resolveSymbolicLinksSync();
   final commit = (await _git(root, ['rev-parse', '--verify', '--quiet', '$ref^{commit}'], what: 'resolve $ref')).trim();
@@ -29,7 +29,7 @@ Future<Inventory> scanAtRef(String path, String ref) async {
     if (!File(p.join(baseRoot, 'pubspec.yaml')).existsSync()) {
       return Inventory(root: root, operations: const [], stats: _noStats);
     }
-    final inventory = await scan(await loadWorkspace(baseRoot));
+    final inventory = await scan(await loadWorkspace(baseRoot), onProgress: onProgress);
     return Inventory(root: root, operations: inventory.operations, stats: inventory.stats);
   } finally {
     await Process.run('git', ['worktree', 'remove', '--force', tree], workingDirectory: gitRoot);

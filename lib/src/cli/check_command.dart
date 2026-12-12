@@ -144,7 +144,6 @@ class CheckCommand extends Command<int> implements Documented {
       return 66;
     }
 
-    if (console.errIsTerminal) console.err.writeln('Scanning $path ...');
     final inventory = await scanner(path);
     final report = spec == null ? null : checkContract(inventory, spec, hosts: hosts.isEmpty ? null : hosts);
     final graphql = schema == null ? null : checkGraphql(inventory, schema);

@@ -1,23 +1,27 @@
 import 'dart:convert';
 
 import '../inventory/operation.dart';
+import '../out/style.dart';
 import 'diff.dart';
 
-String renderDiffText(InventoryDiff diff) {
+String renderDiffText(InventoryDiff diff, {Style style = Style.plain}) {
   if (diff.isEmpty) return 'No backend calls changed.\n';
   final out = StringBuffer();
-  void section(String title, Iterable<String> lines) {
+  void section(String title, String Function(String) paint, Iterable<(String, String)> lines) {
     final list = lines.toList();
     if (list.isEmpty) return;
-    out
-      ..writeln(title)
-      ..writeAll(list.map((l) => '  $l\n'))
-      ..writeln();
+    out.writeln(paint(style.bold(title)));
+    for (final (call, where) in list) {
+      out.writeln('  $call  ${style.dim(where)}');
+    }
+    out.writeln();
   }
 
-  section('Added', [for (final o in diff.added) '${_endpoint(o)}  ${o.location}']);
-  section('Changed', [for (final (before, after) in diff.changed) '${_change(before, after)}  ${after.location}']);
-  section('Removed', [for (final o in diff.removed) '${_endpoint(o)}  was ${o.location}']);
+  section('Added', style.green, [for (final o in diff.added) (_endpoint(o, style), '${o.location}')]);
+  section('Changed', style.yellow, [
+    for (final (before, after) in diff.changed) (_change(before, after, style), '${after.location}'),
+  ]);
+  section('Removed', style.red, [for (final o in diff.removed) (_endpoint(o, style), 'was ${o.location}')]);
   out.writeln(_summary(diff));
   return out.toString();
 }
@@ -58,13 +62,14 @@ String _summary(InventoryDiff diff) => [
 
 /// `GET /a -> GET /b`, or for a GraphQL document that changed in place,
 /// `QUERY me: +me.email`.
-String _change(Operation before, Operation after) {
+String _change(Operation before, Operation after, [Style style = Style.plain]) {
   if (endpointKey(before) == endpointKey(after) && after.isGraphql) {
-    return '${_endpoint(after)}: ${describeDocumentChange(before, after) ?? 'document changed'}';
+    return '${_endpoint(after, style)}: ${describeDocumentChange(before, after) ?? 'document changed'}';
   }
-  return '${_endpoint(before)} -> ${_endpoint(after)}';
+  return '${_endpoint(before, style)} -> ${_endpoint(after, style)}';
 }
 
-String _endpoint(Operation o) => '${o.method} ${o.path.isEmpty ? '(unresolved)' : o.target}';
+String _endpoint(Operation o, [Style style = Style.plain]) =>
+    '${style.method(o.method)} ${o.path.isEmpty ? '(unresolved)' : o.target}';
 
 String _cell(String text) => text.replaceAll('|', r'\|').replaceAll('`', "'");

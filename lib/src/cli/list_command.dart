@@ -6,6 +6,8 @@ import '../inventory/inventory.dart';
 import '../out/hosts.dart';
 import '../out/json.dart';
 import '../out/markdown.dart';
+import '../out/listing.dart';
+import '../out/style.dart';
 import '../out/summary.dart';
 import '../out/table.dart';
 import 'console.dart';
@@ -47,23 +49,27 @@ class ListCommand extends Command<int> implements Documented {
         'wrappers and URL helpers are found by following the code.',
     example: 'api_atlas list',
     exampleOutput: '''
-POST  https://api.example.com/v1/orders       lib/orders_api.dart:20  ApiClient.post
-GET   https://api.example.com/v1/orders/{id}  lib/orders_api.dart:18  ApiClient.get
+example  2 calls to 1 backend
 
-2 operations · 0 unresolved · 2 wrappers · 1 file (1 resolved) · 0.5 s''',
+https://api.example.com  2
+  POST  /v1/orders       orders_api.dart:20  via ApiClient.post
+  GET   /v1/orders/{id}  orders_api.dart:18  via ApiClient.get
+
+Scanned 1 file in 0.5 s.''',
     exitCodes: {0: 'The scan finished, whatever it found.'},
     guides: [
       DocGuide('Reading the list', [
-        'Each line is one endpoint: the HTTP method, the base URL and path, the `file:line` that sends it, and '
-            'the first wrapper the call goes through. Path parameters become placeholders, so '
-            "`'/v1/orders/\$id'` is listed as `/v1/orders/{id}`. The output above is from the `example/` app "
-            'in the repository.',
+        'On a terminal, calls are grouped under the backend they go to, busiest first: a base URL, '
+            '`GraphQL`, or `Base URL set at runtime` when the code only builds the path. Each row is one '
+            'endpoint: the method, the path, where it is sent from and the first wrapper it goes through. The '
+            'same call made from several places is one row with `+N` after its location. Path parameters '
+            "become placeholders, so `'/v1/orders/\$id'` is listed as `/v1/orders/{id}`. The output above is "
+            'from the `example/` app in the repository.',
         'A call whose URL is only known at runtime, such as one read from a server response, is marked with '
-            '`*` after its path and counted as unresolved. It stays in the list; `--json` and `--md` include '
-            'the code that builds the URL.',
-        'The last line counts the endpoints, the unresolved calls, the wrappers found and the files scanned, '
-            'and how long it took. When the output goes to a file or is in another format, the same line is '
-            'also printed to stderr if stderr is a terminal.',
+            '`?` and listed last in its group. `--json` and `--md` include the code that builds the URL.',
+        'When stdout is not a terminal, as in a pipe or with `-o`, the list is flat instead: one line per call '
+            'site with the full URL and location, ending with a count of calls, unresolved calls and files. '
+            'That form stays the same between versions, so scripts can rely on it; `--json` is better still.',
       ]),
       DocGuide('Other formats', [
         '`--json` prints every call with its client, enclosing member, full wrapper chain and a confidence '
@@ -96,9 +102,13 @@ GET   https://api.example.com/v1/orders/{id}  lib/orders_api.dart:18  ApiClient.
     };
     final output = results.option('output');
 
-    if (console.errIsTerminal) console.err.writeln('Scanning $path ...');
     final inventory = await scanner(path);
-    final text = _render(inventory, format, color: output == null && console.color);
+    final text = output == null && format == _Format.table && console.outIsTerminal
+        ? renderListing(
+            inventory,
+            style: Style(color: console.color, width: console.width),
+          )
+        : _render(inventory, format, color: output == null && console.color);
 
     if (output == null) {
       console.out.write(text);
@@ -115,6 +125,6 @@ GET   https://api.example.com/v1/orders/{id}  lib/orders_api.dart:18  ApiClient.
     _Format.table => renderTable(inventory, color: color),
     _Format.json => renderJson(inventory),
     _Format.markdown => renderMarkdown(inventory),
-    _Format.hosts => renderHosts(inventory),
+    _Format.hosts => renderHosts(inventory, style: Style(color: color)),
   };
 }

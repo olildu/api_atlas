@@ -25,7 +25,7 @@ import 'workspace/workspace.dart';
 ///
 /// Files are resolved in rounds: first those that touch an HTTP client, then
 /// those that call a newly found wrapper or declare something a URL refers to.
-Future<Inventory> scan(Workspace workspace) async {
+Future<Inventory> scan(Workspace workspace, {void Function(String status)? onProgress}) async {
   final stopwatch = Stopwatch()..start();
   final sdk = findSdk(workspace);
   final byteStore = EvictingFileByteStore(_cacheDir(), 512 * 1024 * 1024);
@@ -62,7 +62,11 @@ Future<Inventory> scan(Workspace workspace) async {
   while (pending.isNotEmpty) {
     rounds++;
     final referenced = <String>{};
+    var done = 0;
     for (final file in pending) {
+      onProgress?.call(
+        'Reading ${p.basename(workspace.root)}: ${resolved.length + ++done} of ${index.files.length} files',
+      );
       final result = await contexts[file]!.currentSession.getResolvedUnit(file);
       if (result is! ResolvedUnitResult) continue;
       final facts = extractFacts(result, isWorkspace: isWorkspace);

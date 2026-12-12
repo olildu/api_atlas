@@ -2,11 +2,12 @@ import 'dart:math';
 
 import '../inventory/inventory.dart';
 import '../inventory/operation.dart';
+import 'style.dart';
 
 /// One line per host the app calls, busiest first. Calls without a known base
 /// URL go to whatever backend the app is configured with at runtime, and are
 /// grouped as `(relative)`, or `(graphql)` for GraphQL operations.
-String renderHosts(Inventory inventory) {
+String renderHosts(Inventory inventory, {Style style = Style.plain}) {
   final byHost = <String, List<Operation>>{};
   for (final operation in inventory.operations) {
     byHost.putIfAbsent(_host(operation), () => []).add(operation);
@@ -19,7 +20,8 @@ String renderHosts(Inventory inventory) {
     final calls = byHost[host]!;
     final methods = {for (final o in calls) o.method}.toList()..sort();
     out.writeln(
-      '${host.padRight(width)}  ${'${calls.length}'.padLeft(4)} ${calls.length == 1 ? 'call ' : 'calls'}  ${methods.join(' ')}',
+      '${host.padRight(width)}  ${style.dim('${'${calls.length}'.padLeft(4)} ${calls.length == 1 ? 'call ' : 'calls'}')}  '
+      '${methods.map(style.method).join(' ')}',
     );
   }
   return out.toString();

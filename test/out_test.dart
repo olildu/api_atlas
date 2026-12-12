@@ -72,9 +72,9 @@ void main() {
 GET     https://api.example.com/users/{id}  lib/api/users.dart:12           ApiClient.get
 POST    /search|all                         lib/search.dart:7
 ?       /upload                             lib/io/upload_service.dart:140  Uploader.send
-DELETE  (unresolved) *                      lib/misc.dart:3
+DELETE  (unresolved) ?                      lib/misc.dart:3
 
-4 operations · 1 unresolved · 32 wrappers · 536 files (210 resolved) · 16.2 s
+4 calls · 1 unresolved · 536 files in 16.2 s
 ''');
     });
 
@@ -85,14 +85,14 @@ DELETE  (unresolved) *                      lib/misc.dart:3
       expect(coloured, contains('\x1B[33mPOST  \x1B[0m'));
       expect(
         coloured,
-        contains('\x1B[31mDELETE\x1B[0m  \x1B[2m(unresolved) *                    \x1B[0m  lib/misc.dart:3\n'),
+        contains('\x1B[31mDELETE\x1B[0m  \x1B[2m(unresolved) ?                    \x1B[0m  lib/misc.dart:3\n'),
       );
       expect(coloured, contains('\n?       /upload'));
     });
 
     test('prints only the summary when there is nothing', () {
       final empty = Inventory(root: '/x', operations: const [], stats: inventory.stats);
-      expect(renderTable(empty), '0 operations · 0 unresolved · 32 wrappers · 536 files (210 resolved) · 16.2 s\n');
+      expect(renderTable(empty), '0 calls · 536 files in 16.2 s\n');
     });
   });
 
@@ -100,7 +100,7 @@ DELETE  (unresolved) *                      lib/misc.dart:3
     final markdown = renderMarkdown(inventory);
 
     test('has a heading, summary and table', () {
-      expect(markdown, startsWith('# API calls in my_app\n\n4 operations · 1 unresolved'));
+      expect(markdown, startsWith('# API calls in my_app\n\n4 calls · 1 unresolved'));
       expect(markdown, contains('| GET | `/users/{id}` | `lib/api/users.dart:12` | `ApiClient.get` |'));
       expect(markdown, contains('| ? | `/upload` | `lib/io/upload_service.dart:140` | `Uploader.send` |'));
     });
