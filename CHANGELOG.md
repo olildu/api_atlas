@@ -1,3 +1,7 @@
+## 0.1.1
+
+- README: install with `dart pub global activate api_atlas`.
+
 ## 0.1.0
 
 First release.
