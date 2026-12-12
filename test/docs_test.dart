@@ -44,8 +44,17 @@ void main() {
   final reference = extractReference(AtlasRunner());
   final committed = File('doc/commands.md').readAsStringSync();
 
-  test('extracts the four commands and their options', () {
-    expect(reference.commands.map((c) => c.name), ['list', 'check', 'diff', 'usage', 'privacy', 'export']);
+  test('extracts the commands and their options', () {
+    expect(reference.commands.map((c) => c.name), [
+      'list',
+      'check',
+      'diff',
+      'usage',
+      'screens',
+      'lint',
+      'privacy',
+      'export',
+    ]);
     List<String> options(String command) => [
       for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,
     ];
@@ -55,6 +64,8 @@ void main() {
     expect(options('usage'), ['graphql-schema', 'unused', 'refs', 'json']);
     expect(options('privacy'), ['json', 'md', 'output']);
     expect(options('export'), ['format', 'output']);
+    expect(options('screens'), ['json', 'output']);
+    expect(options('lint'), ['json', 'output', 'fail-on']);
     expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose']);
 
     final check = reference.commands.firstWhere((c) => c.name == 'check');
@@ -70,6 +81,13 @@ void main() {
     final export = reference.commands.firstWhere((c) => c.name == 'export');
     expect(export.usage, 'api_atlas export --format <http|postman|mock> [path]');
     expect(export.options.first.allowed, ['http', 'postman', 'mock']);
+
+    final failOn = reference.commands
+        .firstWhere((c) => c.name == 'lint')
+        .options
+        .firstWhere((o) => o.name == 'fail-on');
+    expect(failOn.allowed, ['error', 'warning', 'info']);
+    expect(failOn.defaultValue, 'error');
   });
 
   test('reads defaults and allowed values from the parser', () {

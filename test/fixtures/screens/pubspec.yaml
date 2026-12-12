@@ -1,0 +1,13 @@
+name: screens
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  bloc: ^9.0.0
+  flutter:
+    path: ../../stubs/flutter
+  flutter_bloc:
+    path: ../../stubs/flutter_bloc
+  http: ^1.2.0

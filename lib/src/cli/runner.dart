@@ -11,23 +11,34 @@ import 'check_command.dart';
 import 'console.dart';
 import 'diff_command.dart';
 import 'export_command.dart';
+import 'lint_command.dart';
 import 'list_command.dart';
 import 'privacy_command.dart';
+import 'screens_command.dart';
 import 'usage_command.dart';
 
 /// Builds the inventory for the workspace at a path.
 typedef Scanner = Future<Inventory> Function(String path);
 
+/// Builds the inventory and the call graph up to [callerDepth] calls above
+/// each request, for commands that ask what leads to a call.
+typedef CallerScanner = Future<Inventory> Function(String path, {required int callerDepth});
+
 /// Finds the packages and settings of the workspace at a path.
 typedef WorkspaceLoader = Future<Workspace> Function(String path);
 
-Future<Inventory> scanPath(String path, {void Function(String status)? onProgress}) async =>
-    scan(await loadWorkspace(path), onProgress: onProgress);
+Future<Inventory> scanPath(String path, {void Function(String status)? onProgress, int callerDepth = 0}) async =>
+    scan(await loadWorkspace(path), onProgress: onProgress, callerDepth: callerDepth);
 
 class AtlasRunner extends CommandRunner<int> {
-  AtlasRunner({Console? console, Scanner? scanner, RefScanner? refScanner, WorkspaceLoader? loader})
-    : console = console ?? Console.io(),
-      super('api_atlas', 'Lists every backend call a Flutter or Dart app makes, by reading its source.') {
+  AtlasRunner({
+    Console? console,
+    Scanner? scanner,
+    RefScanner? refScanner,
+    CallerScanner? callerScanner,
+    WorkspaceLoader? loader,
+  }) : console = console ?? Console.io(),
+       super('api_atlas', 'Lists every backend call a Flutter or Dart app makes, by reading its source.') {
     final status = this.console.status;
     scanner ??= (path) async {
       try {
@@ -43,6 +54,13 @@ class AtlasRunner extends CommandRunner<int> {
         status.clear();
       }
     };
+    callerScanner ??= (path, {required callerDepth}) async {
+      try {
+        return await scanPath(path, onProgress: status.update, callerDepth: callerDepth);
+      } finally {
+        status.clear();
+      }
+    };
     argParser
       ..addFlag('version', negatable: false, help: 'Print the version.')
       ..addFlag('verbose', abbr: 'v', negatable: false, help: 'Show stack traces for internal errors.');
@@ -50,6 +68,8 @@ class AtlasRunner extends CommandRunner<int> {
     addCommand(CheckCommand(this.console, scanner));
     addCommand(DiffCommand(this.console, scanner, refScanner));
     addCommand(UsageCommand(this.console, scanner, refScanner));
+    addCommand(ScreensCommand(this.console, callerScanner));
+    addCommand(LintCommand(this.console, callerScanner));
     addCommand(PrivacyCommand(this.console, scanner, loader ?? loadWorkspace));
     addCommand(ExportCommand(this.console, scanner));
   }

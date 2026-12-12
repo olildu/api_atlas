@@ -8,6 +8,8 @@ Lists every backend call a Flutter or Dart app makes, by reading its source.
 - [`api_atlas check`](#cmd-check): Compare the backend calls in a project with the backend's OpenAPI spec or GraphQL schema.
 - [`api_atlas diff`](#cmd-diff): Show the backend calls added, changed or removed since a git ref.
 - [`api_atlas usage`](#cmd-usage): Show where the app uses an endpoint or GraphQL field, or which schema fields it never uses.
+- [`api_atlas screens`](#cmd-screens): Show which screens lead to which backend calls.
+- [`api_atlas lint`](#cmd-lint): Find backend calls that waste requests or are unsafe to release.
 - [`api_atlas privacy`](#cmd-privacy): List the hosts an app talks to and the SDKs in it that collect data.
 - [`api_atlas export`](#cmd-export): Write the backend calls as requests to send by hand or mocks for tests.
 
@@ -244,6 +246,161 @@ The exit code covers every scan: 1 only when neither the working tree nor any re
 `--unused --graphql-schema schema.graphql` lists every field of every object and interface type, not only the roots, that no operation selects, grouped by type. With `--refs`, a field is listed only when no scanned version selects it.
 
 A field counts on the type it is selected on: `node { id }` on a `Node` interface uses `Node.id`, not `User.id`. Operations whose document could not be read in full are counted on the last line, since a field they select may be listed.
+
+<a id="cmd-screens"></a>
+
+## api_atlas screens: See which screens make which calls
+
+Follows each backend call up through the code that calls it, to the widgets it starts from, and lists the calls under each widget.
+
+Use it to see what a screen costs in requests before changing it, to find the screens an endpoint change affects, or to tell QA which screens to test after a backend release.
+
+```
+api_atlas screens [path]
+```
+
+| Option | Description |
+|---|---|
+| `--json` | Print JSON (versioned schema). |
+| `-o, --output <file>` | Write to a file instead of stdout. |
+
+### Example
+
+```
+$ api_atlas screens test/fixtures/screens
+screens  6 calls · 2 screens
+
+OrdersScreen  orders/orders_screen.dart  2
+  GET     https://api.example.com/v1/orders           orders/order_repository.dart:15  OrdersBloc > OrdersBloc._onLoad > HttpOrderRepository.all
+  DELETE  https://api.example.com/v1/orders/{id}      orders/order_repository.dart:18  OrdersBloc > HttpOrderRepository.cancel
+
+ProfileScreen  users/profile_screen.dart  2
+  GET     https://api.example.com/v1/users/me         users/user_service.dart:8        _refresh > UserService.me
+  GET     https://api.example.com/v1/users/me/avatar  users/user_service.dart:10       build > UserService.avatar
+
+ProductsCubit  Bloc, no widget found  1
+  GET     https://api.example.com/v1/products         products/products_cubit.dart:11
+
+No screen found  1
+  GET     https://api.example.com/v1/health           health.dart:3                    ping
+
+Scanned 14 files in 0.8 s.
+```
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The scan finished, whatever it found. |
+
+### How calls are traced to screens
+
+Each call is followed up from the member that sends it to every member that calls that one, and so on, until a widget is reached: a class extending `Widget`, or a `State`, which is reported as its widget. That widget is the screen. A call can be listed under several screens, and the line after each call shows the way there, starting with the widget's own member (`build`, `initState`, a handler). The output above is from the `test/fixtures/screens` package in the repository.
+
+What counts as a call: method and function calls, constructor calls, and methods passed on without being called, such as `onPressed: _refresh` or `on<LoadOrders>(_onLoad)`. A call to a method that subclasses override, such as a repository interface, counts as a call to each override. A call in a field initializer counts as made by the field's class.
+
+Not followed: callbacks passed in from elsewhere (`widget.onSave()`), calls through a function stored in a variable, streams, navigation, and dependency injection by string key. Calls more than 12 steps from any widget, or only reached through code that is not in the scanned packages, end up under `No screen found`.
+
+### Blocs and Cubits
+
+`bloc.add(LoadOrders())` and `on<LoadOrders>(_onLoad)` don't call the handler, so a Bloc's handlers would otherwise lead nowhere. When the walk reaches a Bloc or Cubit member that nothing calls, or the Bloc's constructor where handlers are registered, every widget that names the Bloc's type counts as a screen for the call: `context.read<OrdersBloc>()`, `BlocProvider<OrdersBloc>`, `BlocBuilder<OrdersBloc, OrdersState>`, or a field of that type. A widget that names the Bloc but never sends the event is listed too.
+
+Cubit methods called directly from a widget are followed like any other call. A Bloc or Cubit that no widget names is listed under its own name, marked `Bloc, no widget found`.
+
+### Speed and output
+
+The usual scan resolves only the files that touch an HTTP client. This command also resolves the files that name a member on the way up, a few rounds at a time, so it takes longer than `list` on a large app.
+
+`--json` prints each screen with its file and calls; each call has the fields `list --json` gives it plus `through`, the members from the screen down to the call. Calls that reach no screen are under `unreached`.
+
+<a id="cmd-lint"></a>
+
+## api_atlas lint: Find wasteful or unsafe calls
+
+Checks every backend call for requests sent on each rebuild or once per element of a loop, plain HTTP, development hosts, secrets in URLs, and the same call written in many places.
+
+Run it in CI to stop a release that talks to a staging server or sends an API key in a URL, and now and then to find requests that fire far more often than they need to.
+
+```
+api_atlas lint [path]
+```
+
+| Option | Description |
+|---|---|
+| `--json` | Print JSON (versioned schema). |
+| `-o, --output <file>` | Write to a file instead of stdout. |
+| `--fail-on <severity>` | Exit with 1 when a finding is this severe or more. One of: `error`, `warning`, `info`. Default: `error`. |
+
+### Example
+
+```
+$ api_atlas lint test/fixtures/lint
+Errors  3
+  insecure-http  client.dart:6 +1
+    http://staging.example.com is plain HTTP: anyone on the network can read and change its 2 calls.
+    Fix: Use https://, and serve the backend over TLS if it is not already.
+  secret-in-url  client.dart:12
+    GET https://maps.example.com/v1/geocode sends `key` in the URL, where server and proxy logs and the browser history keep it.
+    Fix: Send it in a header such as Authorization, or in the request body.
+  secret-in-url  dio_client.dart:6
+    GET https://api.example.com/v1/session sends `password` in the URL, where server and proxy logs and the browser history keep it.
+    Fix: Send it in a header such as Authorization, or in the request body.
+
+Warnings  6
+  call-in-build  products_screen.dart:12
+    GET http://staging.example.com/v1/health (lib/client.dart:6) is sent from build, which runs on every rebuild.
+    Fix: Start it in initState or a Bloc, or keep the Future in a field and give that to the FutureBuilder.
+  call-in-build  products_screen.dart:14
+    GET http://10.0.2.2:8080/v1/ping (lib/client.dart:17) is sent from build, which runs on every rebuild.
+    Fix: Start it in initState or a Bloc, or keep the Future in a field and give that to the FutureBuilder.
+  call-in-loop  sync.dart:5
+    GET http://staging.example.com/v1/products/{id} (lib/client.dart:9) is sent once per element of a loop.
+    Fix: Fetch the elements in one request if the backend allows it, or cache by key.
+  call-in-loop  sync.dart:7
+    GET http://staging.example.com/v1/products/{id} (lib/client.dart:9) is sent once per element of a loop.
+    Fix: Fetch the elements in one request if the backend allows it, or cache by key.
+  dev-host  client.dart:6 +1
+    http://staging.example.com names a staging server, so a release build would send its 2 calls there.
+    Fix: Read the base URL from the build flavor or --dart-define, or ignore the call if it is debug-only.
+  dev-host  client.dart:17
+    http://10.0.2.2:8080 is a local or emulator address, so a release build would send its call there.
+    Fix: Read the base URL from the build flavor or --dart-define, or ignore the call if it is debug-only.
+
+Info  1
+  duplicate-call  dio_client.dart:8 +2
+    GET https://api.example.com/v1/config is sent from 3 places; a change to it has to be made in each.
+    Fix: Send it from one repository or service method and call that.
+
+3 errors · 6 warnings · 1 info
+```
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No finding is as severe as `--fail-on`. |
+| 1 | At least one finding is as severe as `--fail-on` or more. |
+| 66 | The project could not be loaded. |
+
+### Rules
+
+`call-in-build` (warning): a request sent while a widget builds, from its `build` method or a member that `build` calls, up to three calls away. `build` runs on every rebuild, so the request goes out again each time. Closures in `build`, such as `onPressed`, don't count, and neither do graphql_flutter's `Query` widgets and hooks. Fix: start it in `initState` or a Bloc, or keep the `Future` in a field.
+
+`call-in-loop` (warning): a request sent once per element of a collection: written in the body of a `for (x in xs)` loop or collection `for`, or in a callback given to `forEach`, `map`, `where` and the like, or in a method such a loop calls directly. Each element costs a request. Counted `for` loops, `while` and `do` are not checked, since they are mostly retries, polling, paging and batching. Fix: fetch them in one request, or cache by key.
+
+`insecure-http` (error): a base URL starting with `http://`. Hosts used while developing are left to `dev-host`: `localhost`, `127.x`, the emulator addresses `10.0.2.2` and `10.0.3.2`, private network addresses and `.local` names. Fix: use `https://`.
+
+`dev-host` (warning): a base URL whose host looks like it is not production: the local hosts above, ngrok tunnels, and hosts with a label such as `staging`, `dev`, `test`, `qa`, `uat` or `sandbox`, alone or joined with a dash (`api-dev.example.com`). The top-level domain is not read, so `api.example.dev` is fine. Fix: pick the host per build flavor or with `--dart-define`.
+
+`secret-in-url` (error): a query parameter named `key`, `api_key`, `apikey`, `token`, `access_token`, `secret`, `client_secret`, `password` or similar, in a URL string, a `Uri` built with `queryParameters`, or Dio's `queryParameters:`. URLs end up in server and proxy logs. Fix: send it in a header.
+
+`duplicate-call` (info): the same method and URL sent from three or more places. Fix: send it from one repository method.
+
+### Silencing and exit codes
+
+Put `// api_atlas: ignore` at the end of the line, or on the line above, to leave that call out. For `call-in-build` and `call-in-loop` found a call or more away, the comment can go on the line in `build` or in the loop instead. For `insecure-http` and `dev-host`, every call to the base URL has to be silenced.
+
+`--fail-on` sets how severe a finding has to be to fail the run: `error` (the default), `warning` or `info`. The example above is from the `test/fixtures/lint` package in the repository.
 
 <a id="cmd-privacy"></a>
 

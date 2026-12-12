@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:api_atlas/api_atlas.dart';
 import 'package:api_atlas/src/cli/console.dart';
 import 'package:api_atlas/src/cli/runner.dart';
+import 'package:api_atlas/src/flow/call_graph.dart';
 import 'package:api_atlas/src/version.dart';
 import 'package:test/test.dart';
 
@@ -75,6 +76,36 @@ void main() {
     expect(await run(['list', '--md', '--output', file], scanner: fake), 0);
     expect(out.toString(), isEmpty);
     expect(File(file).readAsStringSync(), contains('| GET | `/ping` | `lib/a.dart:1` |  |'));
+  });
+
+  test('lint exits with 1 only for findings as severe as --fail-on', () async {
+    Future<Inventory> devHost(String path, {required int callerDepth}) async => Inventory(
+      root: path,
+      operations: const [
+        Operation(
+          method: 'GET',
+          path: '/ping',
+          baseUrl: 'https://staging.example.com',
+          client: 'http',
+          location: SourceLocation('lib/a.dart', 1, 1),
+          confidence: Confidence.resolved,
+        ),
+      ],
+      stats: const ScanStats(files: 1, filesResolved: 1, rounds: 1, wrappers: 0, elapsed: Duration.zero),
+      calls: CallGraph(relative: (file) => file),
+    );
+    Future<int> lint(List<String> args) => AtlasRunner(
+      console: Console(out: out, err: err),
+      callerScanner: devHost,
+    ).run(['lint', ...args]);
+
+    expect(await lint([]), 0);
+    expect(out.toString(), contains('dev-host  a.dart:1'));
+    expect(await lint(['--fail-on', 'warning']), 1);
+    out.clear();
+    expect(await lint(['--json']), 0);
+    expect(jsonDecode(out.toString()), containsPair('findings', hasLength(1)));
+    expect(await lint(['--fail-on', 'never']), 64);
   });
 
   test('prints the version', () async {

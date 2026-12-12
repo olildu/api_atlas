@@ -1,0 +1,13 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/v1/health", "file": "lib/client.dart", "line": 6, "confidence": "resolved", "baseUrl": "http://staging.example.com"},
+    {"method": "GET", "path": "/v1/products/{id}", "file": "lib/client.dart", "line": 9, "confidence": "resolved"},
+    {"method": "GET", "path": "/v1/geocode", "file": "lib/client.dart", "line": 12, "confidence": "resolved", "baseUrl": "https://maps.example.com"},
+    {"method": "GET", "path": "/v1/search", "file": "lib/client.dart", "line": 15, "confidence": "resolved"},
+    {"method": "GET", "path": "/v1/ping", "file": "lib/client.dart", "line": 17, "confidence": "resolved", "baseUrl": "http://10.0.2.2:8080"},
+    {"method": "GET", "path": "/v1/session", "file": "lib/dio_client.dart", "line": 6, "confidence": "resolved"},
+    {"method": "GET", "path": "/v1/config", "file": "lib/dio_client.dart", "line": 8, "confidence": "resolved"},
+    {"method": "GET", "path": "/v1/config", "file": "lib/dio_client.dart", "line": 10, "confidence": "resolved"},
+    {"method": "GET", "path": "/v1/config", "file": "lib/dio_client.dart", "line": 12, "confidence": "resolved"}
+  ]
+}
