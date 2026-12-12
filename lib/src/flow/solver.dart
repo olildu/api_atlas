@@ -364,7 +364,8 @@ final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: 
 /// Splits `https://api.example.com/users?x=1` into base URL, path and the
 /// names of the query parameters. A leading hole followed by text, as in
 /// `{baseUrl}/users` or `{baseUrl}users` (the base ends in a slash), is taken
-/// as the base URL. A URL that is only a hole stays as it is.
+/// as the base URL. A URL that is only a hole, or a hole and a query string,
+/// stays as it is.
 ({String? baseUrl, String path, List<String> query}) _splitUrl(Template url) {
   String? baseUrl;
   var rest = url.render();
@@ -377,7 +378,7 @@ final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: 
   if (_absolute.firstMatch(rest) case final match?) {
     baseUrl = match.group(1);
     rest = match.group(2)!;
-  } else if (url.parts case [Hole(:final name), Text(), ...]) {
+  } else if (url.parts case [Hole(:final name), Text(:final value), ...] when !value.startsWith(RegExp('[?#]'))) {
     baseUrl = '{$name}';
     rest = rest.substring(name.length + 2);
   } else if (url.parts case [Hole()]) {
@@ -390,7 +391,9 @@ final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: 
     rest = rest.substring(0, queryStart);
   }
   rest = rest.replaceFirst(RegExp('^//+'), '/');
-  if (rest.isNotEmpty && !rest.startsWith('/')) rest = '/$rest';
+  // A URL that is only a runtime value, perhaps with a query, isn't a path.
+  final wholeUrl = baseUrl == null && url.parts.firstOrNull is Hole && rest == '{${(url.parts.first as Hole).name}}';
+  if (rest.isNotEmpty && !rest.startsWith('/') && !wholeUrl) rest = '/$rest';
   if (rest.isEmpty && baseUrl != null) rest = '/';
   return (baseUrl: baseUrl, path: rest, query: query);
 }

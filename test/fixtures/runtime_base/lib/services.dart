@@ -65,3 +65,5 @@ class Session {
 
   Future<void> start() => _devices.register();
 }
+
+Future<void> nextPage(String next) => http.get(Uri.parse('$next?page=2'));
