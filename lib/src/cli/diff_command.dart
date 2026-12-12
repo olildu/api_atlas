@@ -1,0 +1,69 @@
+import 'dart:io';
+
+import 'package:args/command_runner.dart';
+
+import '../diff/diff.dart';
+import '../diff/render.dart';
+import '../inventory/inventory.dart';
+import 'console.dart';
+import 'runner.dart';
+
+/// Builds the inventory for the workspace at a path, as of a git ref.
+typedef RefScanner = Future<Inventory> Function(String path, String ref);
+
+class DiffCommand extends Command<int> {
+  DiffCommand(this.console, this.scanner, this.refScanner) {
+    argParser
+      ..addFlag('json', negatable: false, help: 'Print JSON.')
+      ..addFlag('md', negatable: false, help: 'Print Markdown for a pull-request comment; nothing when unchanged.')
+      ..addOption('output', abbr: 'o', valueHelp: 'file', help: 'Write to a file instead of stdout.')
+      ..addFlag('fail-on-change', negatable: false, help: 'Exit with 1 when any backend call changed.');
+  }
+
+  final Console console;
+  final Scanner scanner;
+  final RefScanner refScanner;
+
+  @override
+  String get name => 'diff';
+
+  @override
+  String get description => 'Show the backend calls added, changed or removed since a git ref.';
+
+  @override
+  String get invocation => '${runner!.executableName} $name <base-ref> [path]';
+
+  @override
+  void printUsage() => console.out.writeln(usage);
+
+  @override
+  Future<int> run() async {
+    final results = argResults!;
+    if (results.flag('json') && results.flag('md')) usageException('Use only one of --json and --md.');
+    final (ref, path) = switch (results.rest) {
+      [final ref] => (ref, '.'),
+      [final ref, final path] => (ref, path),
+      [] => usageException('Give the git ref to compare with, for example origin/main.'),
+      _ => usageException('Give a git ref and at most one path.'),
+    };
+
+    if (console.errIsTerminal) console.err.writeln('Scanning $path at $ref ...');
+    final base = await refScanner(path, ref);
+    if (console.errIsTerminal) console.err.writeln('Scanning $path ...');
+    final head = await scanner(path);
+    final diff = InventoryDiff.between(base, head);
+
+    final text = results.flag('json')
+        ? renderDiffJson(diff)
+        : results.flag('md')
+        ? renderDiffMarkdown(diff)
+        : renderDiffText(diff);
+    final output = results.option('output');
+    if (output == null) {
+      console.out.write(text);
+    } else {
+      await File(output).writeAsString(text);
+    }
+    return results.flag('fail-on-change') && !diff.isEmpty ? 1 : 0;
+  }
+}

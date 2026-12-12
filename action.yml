@@ -1,0 +1,195 @@
+name: api_atlas
+description: Comment on pull requests with the backend calls they add, change or remove, and check them against an OpenAPI spec.
+author: Ebin Santhosh
+branding:
+  icon: map
+  color: blue
+
+inputs:
+  path:
+    description: The Dart or Flutter project to scan, relative to the repository root. It must already be resolved (pub get).
+    required: false
+    default: .
+  base-ref:
+    description: The git ref to compare against. Defaults to the pull request's base branch.
+    required: false
+    default: origin/${{ github.base_ref }}
+  openapi:
+    description: Path to an OpenAPI or Swagger spec. When set, `api_atlas check` runs too and the step fails on contract violations.
+    required: false
+    default: ''
+  comment:
+    description: Post the report as a single pull request comment, updated on every push and deleted when there is nothing to report.
+    required: false
+    default: 'true'
+  fail-on-change:
+    description: Fail the step when the pull request adds, changes or removes a backend call.
+    required: false
+    default: 'false'
+  github-token:
+    description: Token used to read and write the pull request comment.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  changed:
+    description: '"true" when the diff against the base ref is not empty.'
+    value: ${{ steps.diff.outputs.changed }}
+  report:
+    description: Path of the Markdown report (diff, followed by contract violations if any).
+    value: ${{ steps.report.outputs.file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check prerequisites
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+      run: |
+        if ! command -v dart >/dev/null 2>&1; then
+          echo "::error title=api_atlas::dart is not on PATH. Set up Flutter or Dart (Dart 3.13 or later) before this action."
+          exit 1
+        fi
+        if [ ! -f "$INPUT_PATH/.dart_tool/package_config.json" ]; then
+          echo "::error title=api_atlas::$INPUT_PATH is not resolved. Run flutter pub get (or dart pub get) before this action."
+          exit 1
+        fi
+        echo "API_ATLAS_CACHE=$HOME/.cache/api_atlas" >> "$GITHUB_ENV"
+        echo "API_ATLAS_OUT=$RUNNER_TEMP/api_atlas" >> "$GITHUB_ENV"
+        mkdir -p "$RUNNER_TEMP/api_atlas"
+
+    - name: Restore the analysis cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/api_atlas
+        key: api-atlas-${{ runner.os }}-${{ hashFiles(format('{0}/**/pubspec.lock', inputs.path)) }}
+        restore-keys: |
+          api-atlas-${{ runner.os }}-
+
+    - name: Install api_atlas
+      shell: bash
+      run: dart pub global activate --source path "$GITHUB_ACTION_PATH"
+
+    - name: Fetch the base ref
+      id: base
+      shell: bash
+      env:
+        BASE_REF: ${{ inputs.base-ref }}
+      run: |
+        if [ -z "$BASE_REF" ] || [ "$BASE_REF" = "origin/" ]; then
+          echo "::notice title=api_atlas::No base ref (this is not a pull request and base-ref is unset); skipping the diff."
+          echo "ref=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        case "$BASE_REF" in
+          origin/*)
+            branch="${BASE_REF#origin/}"
+            git fetch --no-tags origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+            ;;
+          *)
+            git rev-parse --verify --quiet "$BASE_REF^{commit}" >/dev/null || git fetch --no-tags origin "$BASE_REF"
+            ;;
+        esac
+        # Compare against the merge base when history allows it, so changes made on the
+        # base branch after the PR branched off don't show up as reverted.
+        ref="$(git merge-base HEAD "$BASE_REF" 2>/dev/null || true)"
+        echo "ref=${ref:-$BASE_REF}" >> "$GITHUB_OUTPUT"
+
+    - name: Diff backend calls
+      id: diff
+      if: steps.base.outputs.ref != ''
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        BASE: ${{ steps.base.outputs.ref }}
+      run: |
+        dart pub global run api_atlas diff "$BASE" "$INPUT_PATH" --md -o "$API_ATLAS_OUT/diff.md"
+        if [ -s "$API_ATLAS_OUT/diff.md" ]; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Check against the OpenAPI spec
+      id: check
+      if: inputs.openapi != ''
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        SPEC: ${{ inputs.openapi }}
+      run: |
+        set +e
+        dart pub global run api_atlas check "$INPUT_PATH" --openapi "$SPEC" --md > "$API_ATLAS_OUT/check.md"
+        code=$?
+        set -e
+        echo "exit=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -gt 1 ]; then
+          echo "::error title=api_atlas::api_atlas check failed with exit code $code."
+          exit "$code"
+        fi
+
+    - name: Build the report
+      id: report
+      shell: bash
+      env:
+        CHECK_EXIT: ${{ steps.check.outputs.exit }}
+      run: |
+        file="$API_ATLAS_OUT/report.md"
+        : > "$file"
+        if [ -s "$API_ATLAS_OUT/diff.md" ]; then
+          cat "$API_ATLAS_OUT/diff.md" >> "$file"
+        fi
+        if [ "$CHECK_EXIT" = "1" ] && [ -s "$API_ATLAS_OUT/check.md" ]; then
+          [ -s "$file" ] && printf '\n' >> "$file"
+          cat "$API_ATLAS_OUT/check.md" >> "$file"
+        fi
+        if [ -s "$file" ]; then
+          cat "$file" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        echo "file=$file" >> "$GITHUB_OUTPUT"
+
+    - name: Update the pull request comment
+      if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.report.outputs.file }}
+      run: |
+        marker='<!-- api_atlas:report -->'
+        existing="$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+          --jq ".[] | select(.body | contains(\"$marker\")) | .id")" || {
+          echo "::warning title=api_atlas::Could not read pull request comments; skipping the comment."
+          exit 0
+        }
+        existing="${existing%%$'\n'*}"
+        if [ -s "$REPORT" ]; then
+          body="$API_ATLAS_OUT/comment.md"
+          { echo "$marker"; cat "$REPORT"; } > "$body"
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$body" --silent \
+              || echo "::warning title=api_atlas::Could not update the pull request comment (forks get a read-only token)."
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F "body=@$body" --silent \
+              || echo "::warning title=api_atlas::Could not post the pull request comment (forks get a read-only token)."
+          fi
+        elif [ -n "$existing" ]; then
+          gh api -X DELETE "repos/$REPO/issues/comments/$existing" --silent \
+            || echo "::warning title=api_atlas::Could not delete the outdated pull request comment."
+        fi
+
+    - name: Fail on contract violations
+      if: steps.check.outputs.exit == '1'
+      shell: bash
+      run: |
+        echo "::error title=api_atlas::The app does not match the OpenAPI spec. See the report."
+        exit 1
+
+    - name: Fail on changed backend calls
+      if: inputs.fail-on-change == 'true' && steps.diff.outputs.changed == 'true'
+      shell: bash
+      run: |
+        echo "::error title=api_atlas::This pull request changes the app's backend calls. See the report."
+        exit 1

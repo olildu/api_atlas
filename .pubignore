@@ -1,0 +1,13 @@
+# Replaces .gitignore for the published archive, so repeat its entries.
+.DS_Store
+.dart_tool/
+pubspec.lock
+build/
+
+# Repository-only material.
+.github/
+action.yml
+benchmark/
+docs/
+spikes/
+test/fixtures/

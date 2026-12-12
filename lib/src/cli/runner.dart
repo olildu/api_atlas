@@ -1,12 +1,15 @@
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 
+import '../diff/base_ref.dart';
 import '../inventory/inventory.dart';
 import '../scan.dart';
 import '../version.dart';
 import '../workspace/loader.dart';
 import '../workspace/workspace.dart';
+import 'check_command.dart';
 import 'console.dart';
+import 'diff_command.dart';
 import 'list_command.dart';
 
 /// Builds the inventory for the workspace at a path.
@@ -15,13 +18,15 @@ typedef Scanner = Future<Inventory> Function(String path);
 Future<Inventory> scanPath(String path) async => scan(await loadWorkspace(path));
 
 class AtlasRunner extends CommandRunner<int> {
-  AtlasRunner({Console? console, Scanner scanner = scanPath})
+  AtlasRunner({Console? console, Scanner scanner = scanPath, RefScanner refScanner = scanAtRef})
     : console = console ?? Console.io(),
       super('api_atlas', 'Lists every backend call a Flutter or Dart app makes, by reading its source.') {
     argParser
       ..addFlag('version', negatable: false, help: 'Print the version.')
       ..addFlag('verbose', abbr: 'v', negatable: false, help: 'Show stack traces for internal errors.');
     addCommand(ListCommand(this.console, scanner));
+    addCommand(CheckCommand(this.console, scanner));
+    addCommand(DiffCommand(this.console, scanner, refScanner));
   }
 
   final Console console;

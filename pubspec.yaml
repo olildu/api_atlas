@@ -1,8 +1,15 @@
 name: api_atlas
-description: Lists every backend call a Flutter or Dart app makes, by reading its source.
-version: 0.0.1
-publish_to: none
+description: Lists every backend call a Flutter or Dart app makes, by reading its source. Diffs them per pull request and checks them against an OpenAPI spec.
+version: 0.1.0
+homepage: https://github.com/olildu/api_atlas
 repository: https://github.com/olildu/api_atlas
+issue_tracker: https://github.com/olildu/api_atlas/issues
+topics:
+  - flutter
+  - http
+  - openapi
+  - static-analysis
+  - cli
 
 environment:
   sdk: ^3.13.0

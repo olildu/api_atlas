@@ -1,0 +1,11 @@
+{
+  "swagger": "2.0",
+  "info": {"title": "Legacy", "version": "1"},
+  "host": "legacy.example.com:8443",
+  "basePath": "/api/v1/",
+  "paths": {
+    "/items": {"get": {}, "post": {}},
+    "/items/{id}": {"put": {}, "parameters": []},
+    "/health/": {"head": {}}
+  }
+}

@@ -1,0 +1,32 @@
+openapi: 3.0.3
+info:
+  title: Shop
+  version: '1'
+servers:
+  - url: https://{region}.shop.example.com/{version}
+    variables:
+      region:
+        default: api
+      version:
+        default: v2
+  - url: /internal
+paths:
+  /orders:
+    get: {}
+    post: {}
+  /orders/{orderId}/:
+    get: {}
+    delete: {}
+  /users/me:
+    get: {}
+  /users/{id}:
+    get: {}
+    parameters:
+      - name: id
+        in: path
+  /users/{id}/avatar:
+    post: {}
+  /files/{name}.pdf:
+    get: {}
+  /admin/metrics:
+    get: {}

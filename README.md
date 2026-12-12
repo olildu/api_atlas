@@ -2,7 +2,7 @@
 
 Reads a Flutter or Dart app's source and lists every backend call it can make: HTTP method, path template, base URL, the line it's sent from, and the wrappers it goes through. Wrappers and URL helpers are found automatically; there's nothing to configure.
 
-Not released yet. `list` works today; `diff`, `check --openapi` and the GitHub Action are the next milestones (see `docs/handoff-api-atlas.md`).
+On every pull request it can tell you which backend calls changed, and it can check the app's calls against the backend's OpenAPI spec.
 
 ```
 $ api_atlas list ~/src/lichess-mobile
@@ -17,9 +17,16 @@ POST    /api/rel/block/{userId}          lib/src/model/relation/relation_reposit
 ## Usage
 
 ```
-dart pub global activate --source path .
+dart pub global activate --source git https://github.com/olildu/api_atlas
+
 api_atlas list [path] [--json | --md] [-o file]
+api_atlas diff <base-ref> [path] [--json | --md] [-o file] [--fail-on-change]
+api_atlas check [path] --openapi <spec> [--host <host>] [--json | --md] [-o file]
 ```
+
+- `list` prints every call with its method, path, base URL, location and the wrapper it goes through. Calls whose URL is only known at runtime are marked with `*` and kept, with the code that builds them.
+- `diff` scans the project as it was at `<base-ref>` (in a temporary git worktree) and prints the calls added, changed and removed since. Calls are compared by method and path, so moving code around is not a change. `--md` prints nothing when nothing changed.
+- `check` compares the calls with an OpenAPI 3 or Swagger 2 spec: calls the spec doesn't have, calls using a method the spec doesn't allow, and spec operations the app never calls. It exits with 1 when the app calls something the spec doesn't serve.
 
 The project has to be resolved already (`flutter pub get` or `dart pub get`); api_atlas never runs pub, builds the app or makes network calls. It analyzes with the SDK it runs on, or, as a compiled binary, with `DART_SDK`, the project's Flutter SDK, or the `dart` on `PATH`.
 
@@ -32,6 +39,60 @@ include_packages: [shared_api]        # git or hosted packages to scan with the 
 exclude_hosts: [www.google-analytics.com]
 exclude_paths: ['lib/generated/**']
 ```
+
+## GitHub Action
+
+Comments on each pull request with the backend calls it adds, changes or removes. There is one comment per pull request: it's updated on every push and deleted when the diff becomes empty.
+
+```yaml
+name: api_atlas
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  api_atlas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - uses: olildu/api_atlas@v0
+        with:
+          openapi: backend/openapi.yaml   # optional: also fail on contract violations
+```
+
+The action doesn't set up Flutter or run pub get: do both before it, as above. The SDK on `PATH` must ship Dart 3.13 or later. It installs api_atlas from its own checkout (`dart pub global activate --source path`), so the tool is exactly the version named in `uses:`, with no second download.
+
+The action fetches the base branch itself; `fetch-depth: 0` lets it diff against the merge base instead of the base branch's tip. It also caches `~/.cache/api_atlas` keyed on your `pubspec.lock` files, so only the first run pays for linking the Flutter framework.
+
+| Input | Default | |
+|---|---|---|
+| `path` | `.` | The project to scan |
+| `base-ref` | `origin/<PR base branch>` | What to diff against |
+| `openapi` | | Spec to run `api_atlas check` against; the step fails on violations |
+| `comment` | `true` | Post the sticky comment |
+| `fail-on-change` | `false` | Fail when the backend calls changed |
+| `github-token` | `github.token` | Needs `pull-requests: write` to comment |
+
+Pull requests from forks get a read-only token, so the comment is skipped with a warning; the report still goes to the job summary.
+
+## CI
+
+Without the action, the commands work in any CI once the project is resolved:
+
+```
+api_atlas diff origin/main --md -o api-changes.md --fail-on-change   # exit 1 when calls changed
+api_atlas check --openapi backend/openapi.yaml                       # exit 1 on contract violations
+```
+
+This repository's own CI (`.github/workflows/ci.yml`) runs format, analyze and the fixture tests on Linux and macOS. The tests run `dart pub get` in each fixture, so they need network. The corpus benchmark in `benchmark/` clones large apps and runs by hand, not in CI.
 
 ## Accuracy
 
