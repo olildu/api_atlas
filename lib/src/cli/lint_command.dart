@@ -143,7 +143,10 @@ Info  1
     final findings = lint(inventory);
     final text = results.flag('json')
         ? renderLintJson(inventory.root, findings)
-        : renderLintText(findings, style: Style(color: output == null && console.color));
+        : renderLintText(
+            findings,
+            style: Style(color: output == null && console.color, width: console.width),
+          );
     if (output == null) {
       console.out.write(text);
     } else {

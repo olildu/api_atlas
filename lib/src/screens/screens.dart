@@ -77,8 +77,14 @@ ScreensReport findScreens(Inventory inventory) {
   int rank(Screen s) => s.kind == ClassKind.bloc ? 1 : 0;
   final sorted = screens.values.toList()
     ..sort((a, b) {
+      // Blocs without a widget last, then the screens that call the most,
+      // public widgets before private helpers.
       final byKind = rank(a).compareTo(rank(b));
-      return byKind != 0 ? byKind : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      if (byKind != 0) return byKind;
+      final byCalls = b.calls.length.compareTo(a.calls.length);
+      if (byCalls != 0) return byCalls;
+      final byPrivacy = a.name.startsWith('_') == b.name.startsWith('_') ? 0 : (a.name.startsWith('_') ? 1 : -1);
+      return byPrivacy != 0 ? byPrivacy : a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
   return ScreensReport(inventory: inventory, screens: sorted, unreached: unreached);
 }
@@ -97,18 +103,18 @@ String renderScreens(ScreensReport report, {Style style = Style.plain}) {
   ];
   final methodWidth = ops.fold(0, (w, o) => max(w, o.method.length));
   final locationMax = (style.width - 2 - methodWidth - 2 - 24 - 2).clamp(16, 44);
-  final locationWidth = ops.fold(0, (w, o) => max(w, shortLocation(o.location, max: locationMax).length));
+  final locationWidth = ops.fold(0, (w, o) => max(w, shortLocation(o.location, max: locationMax).length + 3));
   final longestTarget = ops.fold(0, (w, o) => max(w, _target(o).length));
   final targetWidth = min(longestTarget, max(24, style.width - 2 - methodWidth - 2 - 2 - locationWidth - 2));
 
-  String row(Operation op, List<String> through) {
+  String row(Operation op, List<String> through, {int more = 0}) {
     final target = cell(_target(op), targetWidth);
     final line = StringBuffer('  ')
       ..write(style.method(op.method.padRight(methodWidth)))
       ..write('  ')
       ..write(op.confidence == Confidence.heuristic ? style.dim(target) : target)
       ..write('  ')
-      ..write(style.dim(shortLocation(op.location, max: locationMax).padRight(locationWidth)));
+      ..write(style.dim(_where(op, locationMax, more).padRight(locationWidth)));
     final used = 2 + methodWidth + 2 + targetWidth + 2 + locationWidth;
     if (through.isNotEmpty && style.width - used > 8) {
       line.write(style.dim(fit('  ${through.join(' > ')}', style.width - used)));
@@ -127,8 +133,25 @@ String renderScreens(ScreensReport report, {Style style = Style.plain}) {
     out
       ..writeln()
       ..writeln('${style.bold(screen.name)}  ${style.dim('$note  ${screen.calls.length}')}');
+    // The same call from several places in one screen is one row.
+    final seen = <String, int>{};
+    final rows = <ScreenCall>[];
     for (final call in screen.calls) {
-      out.writeln(row(call.operation, call.through));
+      final key = call.operation.confidence == Confidence.heuristic
+          ? '${call.operation.location}'
+          : '${call.operation.method} ${_target(call.operation)}';
+      if (seen.containsKey(key)) {
+        seen[key] = seen[key]! + 1;
+      } else {
+        seen[key] = 0;
+        rows.add(call);
+      }
+    }
+    for (final call in rows) {
+      final key = call.operation.confidence == Confidence.heuristic
+          ? '${call.operation.location}'
+          : '${call.operation.method} ${_target(call.operation)}';
+      out.writeln(row(call.operation, call.through, more: seen[key]!));
     }
   }
   if (report.unreached.isNotEmpty) {
@@ -167,4 +190,13 @@ String _target(Operation op) {
   return op.confidence == Confidence.heuristic ? '$target ?' : target;
 }
 
-String _shortFile(String file) => file.startsWith('lib/') ? file.substring(4) : file;
+String _shortFile(String file) => switch (file) {
+  _ when file.startsWith('lib/') => file.substring(4),
+  _ when file.startsWith('package:') => file.substring('package:'.length),
+  _ => file,
+};
+
+String _where(Operation op, int max, int more) {
+  final location = shortLocation(op.location, max: max);
+  return more == 0 ? location : '$location +$more';
+}

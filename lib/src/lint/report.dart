@@ -40,8 +40,10 @@ String renderLintText(List<Finding> findings, {Style style = Style.plain}) {
       final more = finding.also.isEmpty ? '' : ' +${finding.also.length}';
       out
         ..writeln('  ${style.bold(finding.rule)}  ${style.dim('${shortLocation(finding.location)}$more')}')
-        ..writeln('    ${finding.message}')
-        ..writeln(style.dim('    Fix: ${finding.fix}'));
+        ..writeAll(wrap(finding.message, style.width, indent: '    '), '\n')
+        ..writeln()
+        ..writeAll(wrap('Fix: ${finding.fix}', style.width, indent: '    ').map(style.dim), '\n')
+        ..writeln();
     }
     out.writeln();
   }

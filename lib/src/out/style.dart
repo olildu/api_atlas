@@ -68,6 +68,23 @@ String shortLocation(SourceLocation location, {int max = 48}) {
   return '${fit(path, max - line.length)}$line';
 }
 
+/// [text] broken into lines of at most [width] columns, each starting with
+/// [indent]. Words longer than a line are kept whole.
+List<String> wrap(String text, int width, {String indent = ''}) {
+  final lines = <String>[];
+  var line = StringBuffer(indent);
+  for (final word in text.split(' ')) {
+    if (line.length > indent.length && line.length + 1 + word.length > width) {
+      lines.add(line.toString());
+      line = StringBuffer(indent);
+    }
+    if (line.length > indent.length) line.write(' ');
+    line.write(word);
+  }
+  lines.add(line.toString());
+  return lines;
+}
+
 /// `1,948` rather than `1948`.
 String thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
