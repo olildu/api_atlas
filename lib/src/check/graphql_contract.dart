@@ -79,9 +79,11 @@ GraphqlReport checkGraphql(Inventory inventory, GraphqlSchema schema) {
     }
 
     final problems = <UnknownField>[];
-    final parsed = parseDocument(document);
-    final operation = parsed?.definitions.whereType<OperationDefinitionNode>().firstOrNull;
-    if (parsed == null || operation == null) {
+    final walked = walkSelections(document, rootType, schema, (f) {
+      if (f.path == f.field) used.add('$rootType.${f.field}');
+      if (f.returns == null) problems.add(UnknownField(op, path: f.path, type: f.type, field: f.field));
+    });
+    if (!walked) {
       partly.add(op);
       for (final field in op.fields) {
         used.add('$rootType.$field');
@@ -89,34 +91,6 @@ GraphqlReport checkGraphql(Inventory inventory, GraphqlSchema schema) {
           problems.add(UnknownField(op, path: field, type: rootType, field: field));
         }
       }
-    } else {
-      final fragments = fragmentsOf(parsed);
-      void walk(SelectionSetNode selections, String type, String prefix, Set<String> seen) {
-        for (final selection in selections.selections) {
-          switch (selection) {
-            case FieldNode(:final name, :final selectionSet):
-              final path = prefix.isEmpty ? name.value : '$prefix.${name.value}';
-              if (prefix.isEmpty) used.add('$type.${name.value}');
-              // Unions and types the schema doesn't describe can't be checked.
-              if (!schema.hasFields(type)) continue;
-              final returned = schema.fieldType(type, name.value);
-              if (returned == null) {
-                problems.add(UnknownField(op, path: path, type: type, field: name.value));
-              } else if (selectionSet != null) {
-                walk(selectionSet, returned, path, seen);
-              }
-            case InlineFragmentNode(:final typeCondition, :final selectionSet):
-              walk(selectionSet, typeCondition?.on.name.value ?? type, prefix, seen);
-            case FragmentSpreadNode(:final name):
-              final fragment = fragments[name.value];
-              if (fragment != null && !seen.contains(name.value)) {
-                walk(fragment.selectionSet, fragment.typeCondition.on.name.value, prefix, {...seen, name.value});
-              }
-          }
-        }
-      }
-
-      walk(operation.selectionSet, rootType, '', const {});
     }
     if (problems.isEmpty) {
       if (!partly.contains(op)) valid.add(op);
@@ -140,4 +114,51 @@ GraphqlReport checkGraphql(Inventory inventory, GraphqlSchema schema) {
     unchecked: unchecked,
     unused: unused,
   );
+}
+
+/// A field an operation selects: its dotted [path], the [type] it is
+/// selected on, and the type it [returns], null when [type] has no such
+/// field.
+typedef SelectedField = ({String path, String type, String field, String? returns});
+
+/// Walks the first operation in [document] through [schema] from [rootType]
+/// and calls [onField] for each field it selects. Fragments and
+/// `... on Type` are followed. Fields of unions and of types the schema
+/// doesn't describe are skipped, as is everything below an unknown field.
+///
+/// Returns false, visiting nothing, when [document] doesn't parse or holds
+/// no operation.
+bool walkSelections(
+  String document,
+  String rootType,
+  GraphqlSchema schema,
+  void Function(SelectedField field) onField,
+) {
+  final parsed = parseDocument(document);
+  final operation = parsed?.definitions.whereType<OperationDefinitionNode>().firstOrNull;
+  if (parsed == null || operation == null) return false;
+  final fragments = fragmentsOf(parsed);
+  void walk(SelectionSetNode selections, String type, String prefix, Set<String> seen) {
+    for (final selection in selections.selections) {
+      switch (selection) {
+        case FieldNode(:final name, :final selectionSet):
+          // Unions and types the schema doesn't describe can't be checked.
+          if (!schema.hasFields(type)) continue;
+          final path = prefix.isEmpty ? name.value : '$prefix.${name.value}';
+          final returned = schema.fieldType(type, name.value);
+          onField((path: path, type: type, field: name.value, returns: returned));
+          if (returned != null && selectionSet != null) walk(selectionSet, returned, path, seen);
+        case InlineFragmentNode(:final typeCondition, :final selectionSet):
+          walk(selectionSet, typeCondition?.on.name.value ?? type, prefix, seen);
+        case FragmentSpreadNode(:final name):
+          final fragment = fragments[name.value];
+          if (fragment != null && !seen.contains(name.value)) {
+            walk(fragment.selectionSet, fragment.typeCondition.on.name.value, prefix, {...seen, name.value});
+          }
+      }
+    }
+  }
+
+  walk(operation.selectionSet, rootType, '', const {});
+  return true;
 }

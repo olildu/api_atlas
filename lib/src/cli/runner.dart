@@ -11,6 +11,7 @@ import 'check_command.dart';
 import 'console.dart';
 import 'diff_command.dart';
 import 'list_command.dart';
+import 'usage_command.dart';
 
 /// Builds the inventory for the workspace at a path.
 typedef Scanner = Future<Inventory> Function(String path);
@@ -43,6 +44,7 @@ class AtlasRunner extends CommandRunner<int> {
     addCommand(ListCommand(this.console, scanner));
     addCommand(CheckCommand(this.console, scanner));
     addCommand(DiffCommand(this.console, scanner, refScanner));
+    addCommand(UsageCommand(this.console, scanner, refScanner));
   }
 
   final Console console;

@@ -44,14 +44,15 @@ void main() {
   final reference = extractReference(AtlasRunner());
   final committed = File('doc/commands.md').readAsStringSync();
 
-  test('extracts the three commands and their options', () {
-    expect(reference.commands.map((c) => c.name), ['list', 'check', 'diff']);
+  test('extracts the four commands and their options', () {
+    expect(reference.commands.map((c) => c.name), ['list', 'check', 'diff', 'usage']);
     List<String> options(String command) => [
       for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,
     ];
     expect(options('list'), ['json', 'md', 'hosts', 'output']);
     expect(options('check'), ['openapi', 'graphql-schema', 'host', 'json', 'md', 'output']);
     expect(options('diff'), ['json', 'md', 'output', 'fail-on-change']);
+    expect(options('usage'), ['graphql-schema', 'unused', 'refs', 'json']);
     expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose']);
 
     final check = reference.commands.firstWhere((c) => c.name == 'check');
@@ -59,6 +60,10 @@ void main() {
     final host = check.options.firstWhere((o) => o.name == 'host');
     expect(host.isMultiple, isTrue);
     expect(check.options.firstWhere((o) => o.name == 'output').signature, '-o, --output <file>');
+
+    final usage = reference.commands.firstWhere((c) => c.name == 'usage');
+    expect(usage.usage, 'api_atlas usage (<target> | --unused --graphql-schema <file>) [path]');
+    expect(usage.options.firstWhere((o) => o.name == 'refs').isMultiple, isTrue);
   });
 
   test('reads defaults and allowed values from the parser', () {
