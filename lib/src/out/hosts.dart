@@ -28,9 +28,9 @@ String renderHosts(Inventory inventory) {
 String _host(Operation o) {
   final base = o.baseUrl;
   if (base == null) return '(relative)';
-  return Uri.tryParse(base)?.host.nonEmpty ?? base;
+  // Not Uri.parse: it lowercases the host and escapes placeholders like
+  // `{site}.example.com`.
+  return _authority.firstMatch(base)?.group(1) ?? base;
 }
 
-extension on String {
-  String? get nonEmpty => isEmpty ? null : this;
-}
+final _authority = RegExp(r'^[a-z][a-z0-9+.-]*://(?:[^@/?#]*@)?([^/:?#]+)', caseSensitive: false);

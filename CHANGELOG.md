@@ -1,3 +1,12 @@
+## 0.1.3
+
+- A base URL known only at runtime is split from the path even when it's joined without a slash (`'${base}users'`, where the base ends in `/`) or picked by a conditional. A call written both ways is one row, not two.
+- Such a call is no longer marked unresolved when it goes through a wrapper: only its base URL is unknown.
+- `Uri.https('$site.example.com', path)` and `Uri.http` keep a host that is partly literal, so the call gets its base URL.
+- A literal URL with no path, like `https://api.example.com`, is no longer marked unresolved.
+- A URL that is only a runtime value is shown as `{url}`, without a leading `/`.
+- `--hosts` shows placeholders as written (`{site}.example.com`) instead of percent-encoded and lowercased.
+
 ## 0.1.2
 
 - Documentation site at https://olildu.github.io/api_atlas/docs/, linked from pub.dev as the homepage and documentation.

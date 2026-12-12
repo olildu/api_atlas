@@ -311,9 +311,11 @@ class Evaluator {
     final path = pathArg == null ? Template.text('/') : eval(pathArg);
     if (path == null) return null;
     final host = hostArg == null ? null : eval(hostArg);
-    if (host == null || !host.isPlainText) return path;
+    // A host that is only a runtime value tells us nothing; one with literal
+    // text, as in `'$region.api.example.com'`, still names the backend.
+    if (host == null || !host.parts.any((p) => p is Text && p.value.isNotEmpty)) return path;
     final schemeText = scheme ?? eval(schemeArg)?.render() ?? 'https';
-    return Template.text('$schemeText://${host.render()}/') + path;
+    return Template.text('$schemeText://') + host + Template.text('/') + path;
   }
 
   Template _ref(Element element, Part part) {

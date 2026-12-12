@@ -72,7 +72,8 @@ class Solver {
         continue;
       }
       for (final operation in _operations(site, request, relative(site.file))) {
-        final key = '${operation.key} ${operation.location}';
+        // `{url}` and `https://host/{url}` from the same site are one call.
+        final key = '${operation.method} ${operation.path.replaceFirst(RegExp('^/'), '')} ${operation.location}';
         final existing = byKey[key];
         if (existing == null || _moreSpecific(operation, existing)) byKey[key] = operation;
       }
@@ -180,9 +181,12 @@ class Solver {
           ? methodTemplate.render().toUpperCase()
           : '?';
       for (final alternative in request.url.alternatives()) {
-        final url = alternative.closed();
+        final url = alternative.closed().compact;
         final (:baseUrl, :path) = _splitUrl(url);
-        final unresolved = method == '?' || url.isOpaque || !_hasLiteralPath(path);
+        // A literal URL is known even when its path is just `/`, and an
+        // unknown value followed by a path is only an unknown base URL.
+        final opaque = url.isOpaque && baseUrl == null;
+        final unresolved = method == '?' || opaque || (!url.isPlainText && !_hasLiteralPath(path));
         yield Operation(
           method: method,
           path: path,
@@ -216,8 +220,9 @@ final _scheme = RegExp(r'[a-z][a-z0-9+.-]*://', caseSensitive: false);
 final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: false);
 
 /// Splits `https://api.example.com/users?x=1` into base URL and path, and
-/// drops the query string. A leading hole followed by a slash, as in
-/// `{baseUrl}/users`, is taken as the base URL.
+/// drops the query string. A leading hole followed by text, as in
+/// `{baseUrl}/users` or `{baseUrl}users` (the base ends in a slash), is taken
+/// as the base URL. A URL that is only a hole stays as it is.
 ({String? baseUrl, String path}) _splitUrl(Template url) {
   String? baseUrl;
   var rest = url.render();
@@ -230,9 +235,11 @@ final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: 
   if (_absolute.firstMatch(rest) case final match?) {
     baseUrl = match.group(1);
     rest = match.group(2)!;
-  } else if (url.parts case [Hole(:final name), Text(:final value), ...] when value.startsWith('/')) {
+  } else if (url.parts case [Hole(:final name), Text(), ...]) {
     baseUrl = '{$name}';
     rest = rest.substring(name.length + 2);
+  } else if (url.parts case [Hole()]) {
+    return (baseUrl: null, path: rest);
   }
   final query = rest.indexOf('?');
   if (query >= 0) rest = rest.substring(0, query);

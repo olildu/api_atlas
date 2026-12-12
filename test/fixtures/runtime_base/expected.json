@@ -1,0 +1,13 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/releases/latest", "baseUrl": "{API_URL}", "file": "lib/services.dart", "line": 14, "confidence": "resolved"},
+    {"method": "POST", "path": "/v1/reports", "baseUrl": "{API_URL}", "file": "lib/services.dart", "line": 20, "confidence": "resolved"},
+    {"method": "DELETE", "path": "/api/devices/{id}", "baseUrl": "{baseUrl}", "file": "lib/services.dart", "line": 32, "confidence": "resolved"},
+    {"method": "GET", "path": "/api/customers", "baseUrl": "https://{BILLING_SITE}.billing.example.com", "file": "lib/services.dart", "line": 36, "confidence": "resolved"},
+    {"method": "POST", "path": "/api/customers/{id}/subscribe", "baseUrl": "https://{BILLING_SITE}.billing.example.com", "file": "lib/services.dart", "line": 41, "confidence": "resolved"},
+    {"method": "GET", "path": "/", "baseUrl": "https://ip.example.com", "file": "lib/services.dart", "line": 46, "confidence": "resolved"},
+    {"method": "GET", "path": "{imageUrl}", "file": "lib/services.dart", "line": 49, "confidence": "heuristic"},
+    {"method": "POST", "path": "/api/tokens", "baseUrl": "{_base}", "file": "lib/services.dart", "line": 56, "confidence": "resolved", "via": ["TokenService._send"]},
+    {"method": "POST", "path": "/api/devices", "baseUrl": "{baseUrl}", "file": "lib/services.dart", "line": 66, "confidence": "resolved", "via": ["DeviceService.register"]}
+  ]
+}

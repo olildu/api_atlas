@@ -45,6 +45,23 @@ final class Template {
 
   bool get isPlainText => parts.every((p) => p is Text);
 
+  /// The same template with adjacent text joined and empty text dropped, so
+  /// `'' + '$base' + '/' + 'users'` reads as `{base}/users`.
+  Template get compact {
+    final out = <Part>[];
+    for (final part in parts) {
+      if (part is Text) {
+        if (part.value.isEmpty) continue;
+        if (out.lastOrNull case Text(:final value)) {
+          out.last = Text(value + part.value);
+          continue;
+        }
+      }
+      out.add(part);
+    }
+    return Template(out);
+  }
+
   Template operator +(Template other) => Template([...parts, ...other.parts]);
 
   /// Replaces parameters with [env] values. A parameter missing from [env]
