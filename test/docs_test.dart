@@ -1,0 +1,125 @@
+import 'dart:io';
+
+import 'package:api_atlas/src/cli/docs.dart';
+import 'package:api_atlas/src/cli/runner.dart';
+import 'package:args/command_runner.dart';
+import 'package:test/test.dart';
+
+import '../tool/docs/check.dart';
+import '../tool/docs/extract.dart';
+import '../tool/docs/html.dart';
+import '../tool/docs/llms.dart';
+import '../tool/docs/markdown.dart';
+
+class _BlankCommand extends Command<int> implements Documented {
+  _BlankCommand() {
+    argParser.addOption('level', abbr: 'l', allowed: ['low', 'high'], defaultsTo: 'low', help: 'How much.');
+  }
+
+  @override
+  String get name => 'blank';
+
+  @override
+  String get description => 'A command with a field left empty.';
+
+  @override
+  CommandDocs get docs => const CommandDocs(
+    title: 'Blank',
+    plain: 'Does nothing.',
+    why: ' ',
+    example: 'tool blank',
+    exampleOutput: 'nothing',
+  );
+}
+
+class _UndocumentedCommand extends Command<int> {
+  @override
+  String get name => 'bare';
+
+  @override
+  String get description => 'No CommandDocs at all.';
+}
+
+void main() {
+  final reference = extractReference(AtlasRunner());
+  final committed = File('doc/commands.md').readAsStringSync();
+
+  test('extracts the three commands and their options', () {
+    expect(reference.commands.map((c) => c.name), ['list', 'check', 'diff']);
+    List<String> options(String command) => [
+      for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,
+    ];
+    expect(options('list'), ['json', 'md', 'hosts', 'output']);
+    expect(options('check'), ['openapi', 'host', 'json', 'md', 'output']);
+    expect(options('diff'), ['json', 'md', 'output', 'fail-on-change']);
+    expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose']);
+
+    final check = reference.commands.firstWhere((c) => c.name == 'check');
+    expect(check.usage, 'api_atlas check [path] --openapi <file>');
+    final host = check.options.firstWhere((o) => o.name == 'host');
+    expect(host.isMultiple, isTrue);
+    expect(check.options.firstWhere((o) => o.name == 'output').signature, '-o, --output <file>');
+  });
+
+  test('reads defaults and allowed values from the parser', () {
+    final runner = CommandRunner<int>('tool', 'A test tool.')..addCommand(_BlankCommand());
+    final option = extractReference(runner).commands.single.options.single;
+    expect(option.defaultValue, 'low');
+    expect(option.allowed, ['low', 'high']);
+    expect(describeOption(option), 'How much. One of: `low`, `high`. Default: `low`.');
+  });
+
+  test('passes on the current tree', () {
+    expect(
+      docsProblems(reference, committedMarkdown: committed, generatedMarkdown: renderCommandsMarkdown(reference)),
+      isEmpty,
+    );
+  });
+
+  test('names the command and field that is blank', () {
+    final runner = CommandRunner<int>('tool', 'A test tool.')
+      ..addCommand(_BlankCommand())
+      ..addCommand(_UndocumentedCommand());
+    final problems = readerGaps(extractReference(runner));
+    expect(problems, [
+      'tool blank: missing why in the CommandDocs of _BlankCommand.',
+      'tool bare: no docs. Implement Documented in _UndocumentedCommand.',
+    ]);
+  });
+
+  test('says doc/commands.md is stale when it differs', () {
+    final problems = docsProblems(
+      reference,
+      committedMarkdown: '$committed\nedited by hand\n',
+      generatedMarkdown: renderCommandsMarkdown(reference),
+    );
+    expect(problems, [contains('doc/commands.md is stale')]);
+    expect(problems.single, contains('dart run tool/docs.dart'));
+  });
+
+  test('llms.txt lists each command', () {
+    final llms = renderLlms(reference);
+    expect(llms, startsWith('# api_atlas\n\n> '));
+    for (final command in reference.commands) {
+      expect(llms, contains('[api_atlas ${command.name}]('));
+    }
+    expect(llms, contains('## Optional'));
+  });
+
+  test('the page has a section and a nav link for each command and fills every slot', () {
+    final page = renderDocsPage(
+      template: File('tool/docs/page.html').readAsStringSync(),
+      reference: reference,
+      readme: File('README.md').readAsStringSync(),
+      actionYaml: File('action.yml').readAsStringSync(),
+      version: '0.0.0',
+    );
+    for (final command in reference.commands) {
+      expect(page, contains('<section class="doc-section command" id="${command.id}"'));
+      expect(page, contains('<a href="#${command.id}">'));
+    }
+    expect(page, contains('<code>fail-on-change</code>'));
+    expect(page, contains('uses: olildu/api_atlas@v0'));
+    expect(page, isNot(matches(RegExp(r'\{\{[a-z-]+\}\}'))));
+  });
+}

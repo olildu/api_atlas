@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>api_atlas</title>
+<meta name="description" content="Lists every backend call a Flutter or Dart app makes, by reading its source. Diffs them on every pull request and checks them against your OpenAPI spec.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232f4fd8' stroke-width='2'%3E%3Cpath d='M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z'/%3E%3Cpath d='M9 3v15M15 6v15'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>
+      api_atlas
+    </a>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#diff">Pull requests</a>
+      <a href="#uses">Who it's for</a>
+      <a href="#check">Contract check</a>
+      <a href="#measured">Accuracy</a>
+      <a href="#support">Support</a>
+      <a href="#faq">FAQ</a>
+      <a href="docs/">Docs</a>
+      <a href="https://github.com/olildu/api_atlas">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="stack">
+      <span class="status"><i></i>v0.1.1 · on pub.dev · BSD-3-Clause</span>
+      <h1>Every backend call your Flutter app makes, <em>in one list.</em></h1>
+      <p class="lede">api_atlas reads your app's source and finds every HTTP call: method, path, base URL and the line it comes from. It follows your API client wrappers and URL helpers without any configuration, then tells you on every pull request what changed.</p>
+      <div class="ctas">
+        <a class="btn" href="docs/">Read the docs</a>
+        <a class="btn ghost" href="https://pub.dev/packages/api_atlas">pub.dev</a>
+        <a class="btn ghost" href="https://github.com/olildu/api_atlas">GitHub</a>
+      </div>
+      <div class="install">
+        <span>$ dart pub global activate api_atlas</span>
+        <button type="button" id="copy-install" data-copy="dart pub global activate api_atlas">copy</button>
+      </div>
+    </div>
+
+    <div class="term" aria-label="Example output of api_atlas list">
+      <div class="term-bar"><i></i><i></i><i></i><span>~/lichess-mobile $ api_atlas list</span></div>
+      <div class="term-body">
+        <div class="row"><span class="m get">GET</span><span>/api/account</span><span class="via">model/account/account_repository.dart:34 · via Aggregator.readJson</span></div>
+        <div class="row"><span class="m get">GET</span><span>/api/challenge/<span class="hole">{id}</span>/show</span><span class="via">model/challenge/challenge_repository.dart:38 · via ClientExtension.readJson</span></div>
+        <div class="row"><span class="m post">POST</span><span>/api/challenge/<span class="hole">{id}</span>/decline</span><span class="via">model/challenge/challenge_repository.dart:73 · via ClientExtension.postRead</span></div>
+        <div class="row"><span class="m post">POST</span><span>/api/rel/block/<span class="hole">{userId}</span></span><span class="via">model/relation/relation_repository.dart:52 · via ClientExtension.postRead</span></div>
+        <div class="row"><span class="m get">GET</span><span>/api/user/<span class="hole">{id}</span>/rating-history</span><span class="via">model/user/user_repository.dart:161 · via ClientExtension.readJsonList</span></div>
+        <div class="row"><span class="m del">DELETE</span><span>/api/token</span><span class="via">model/auth/auth_repository.dart:168 · via ClientExtension.deleteRead</span></div>
+        <div class="term-foot"><b>138</b> operations · <b>31</b> wrappers learned · 536 files · 2.7 s</div>
+      </div>
+    </div>
+  </header>
+
+  <section id="how">
+    <div class="sec-head">
+      <span class="eyebrow">How it works</span>
+      <h2>It learns your wrappers so you don't have to describe them</h2>
+      <p class="lede">Real apps rarely call <span class="inline-code">dio.get('/orders')</span> directly. They call an <span class="inline-code">ApiClient</span>, a repository, or a helper that builds the URL. api_atlas follows the value through all of them.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><span class="n">Start at the client</span><h3>Known HTTP calls</h3><p>It starts from the calls it already understands: package:http, Dio, dart:io HttpClient, Retrofit annotations, and any request class that extends <span class="inline-code">BaseRequest</span>.</p></div>
+      <div class="step"><span class="n">Learn the wrappers</span><h3>Your code, discovered</h3><p>When a method passes its own parameter into a URL, that method becomes a wrapper. Its callers are checked next, round after round, until nothing new turns up.</p></div>
+      <div class="step"><span class="n">Resolve the path</span><h3>Real templates</h3><p>Constants, string interpolation, <span class="inline-code">Uri(path:)</span>, URL helper functions and base URLs are evaluated. <span class="inline-code">'/users/$id'</span> becomes <span class="inline-code">/users/{id}</span>.</p></div>
+    </div>
+    <div class="chain" aria-label="Example wrapper chain">
+      <span class="node">RelationRepository.block(userId)</span><span class="arr">→</span>
+      <span class="node">ClientExtension.postRead(url)</span><span class="arr">→</span>
+      <span class="node">LichessClient.post(url)</span><span class="arr">→</span>
+      <span class="node">_sendUnstreamed('POST', url)</span><span class="arr">→</span>
+      <span class="node end">POST /api/rel/block/{userId}</span>
+    </div>
+    <p class="chain-cap">A real call path in the Lichess app. Four layers of the app's own code sit between the repository and the HTTP request, and api_atlas learns every wrapper along it with no setup.</p>
+  </section>
+
+  <section id="diff">
+    <div class="two">
+      <div class="text">
+        <span class="eyebrow">Pull requests</span>
+        <h2>Know when a PR changes what the app sends</h2>
+        <p>Add the GitHub Action (<span class="inline-code">uses: olildu/api_atlas@v0</span>) or run <span class="inline-code">api_atlas diff origin/main</span> in any CI. It builds the list for the base branch and for the PR, then posts the difference as one comment that stays up to date.</p>
+        <p>Reviewers see added, removed and changed calls at a glance, with the file and line for each. Calls are compared by method and path, so code that only moved is not reported.</p>
+        <p>When a PR doesn't touch any backend call, there's no comment.</p>
+      </div>
+      <div class="pr">
+        <div class="pr-head">
+          <span class="avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/></svg></span>
+          <span><strong>github-actions[bot]</strong> commented on <a href="https://github.com/olildu/api_atlas/pull/1"><strong>olildu/api_atlas#1</strong></a></span>
+        </div>
+        <div class="pr-body">
+          <h4>Backend calls changed in this PR</h4>
+          <div class="pr-sum"><span class="chip add">1 added</span><span class="chip chg">1 changed</span></div>
+          <div class="difftable">
+            <table>
+              <tbody>
+                <tr class="add"><td class="sign">+</td><td class="op">POST https://api.example.com/v2/orders/{id}/cancel</td><td class="where">lib/orders_api.dart:23</td></tr>
+                <tr class="chg"><td class="sign">~</td><td class="op"><s>GET https://api.example.com/v1/orders/{id}</s> → GET https://api.example.com/v2/orders/{id}</td><td class="where">lib/orders_api.dart:18</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="pr-note">The comment the action posted on a test pull request against the repository's example app. A second push updated the same comment instead of adding another.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="uses">
+    <div class="sec-head">
+      <span class="eyebrow">Who it's for</span>
+      <h2>One list, four jobs</h2>
+    </div>
+    <div class="uses">
+      <div class="use"><span class="who">Mobile developers and reviewers</span><h3>Catch API changes in review</h3><p>A renamed path or a switched HTTP method shows up as a line in the PR comment, before it ships to users.</p><span class="cmd">api_atlas diff main</span></div>
+      <div class="use"><span class="who">Backend developers</span><h3>Remove endpoints with confidence</h3><p>Before deleting <span class="inline-code">/v1/legacy</span>, search every app release's list to see which versions still call it and from where.</p><span class="cmd">api_atlas list --json</span></div>
+      <div class="use"><span class="who">Tech leads</span><h3>Keep app and backend in agreement</h3><p>Compare the app's calls with the backend's OpenAPI spec in CI. Calls the server doesn't serve fail the build.</p><span class="cmd">api_atlas check --openapi spec.yaml</span></div>
+      <div class="use"><span class="who">Security reviewers</span><h3>See every host the app talks to</h3><p>One line per host, with how many calls go to each and which methods they use. Third-party hosts stand out at a glance.</p><span class="cmd">api_atlas list --hosts</span></div>
+    </div>
+  </section>
+
+  <section id="check">
+    <div class="two">
+      <div class="text">
+        <span class="eyebrow">Contract check</span>
+        <h2>Compare the app with your OpenAPI spec</h2>
+        <p>Point api_atlas at the backend's spec (OpenAPI 3.0, 3.1 or Swagger 2.0). It matches path templates, so <span class="inline-code">/users/42</span> in the app matches <span class="inline-code">/users/{id}</span> in the spec.</p>
+        <p>You get three lists: calls the backend doesn't serve, calls using the wrong method, and spec endpoints the app never uses. The exit code tells CI whether to fail.</p>
+      </div>
+      <div class="stack-code">
+<pre><code><span class="c"># example output
+$</span> api_atlas check --openapi ../backend/openapi.yaml
+
+<span class="bad">✗ Not in spec</span>
+  GET    /v2/orders/{id}/receipt   lib/orders/receipt_service.dart:18
+<span class="warn">! Method mismatch</span>
+  PUT    /users/{id}/avatar        spec allows POST
+         lib/profile/avatar_api.dart:31
+<span class="c">· In spec, never called (12)</span>
+  GET    /admin/metrics   GET /internal/health   …
+
+<span class="ok">58 of 60 app calls match the spec</span>
+exit code 1</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="measured">
+    <div class="sec-head">
+      <span class="eyebrow">Accuracy</span>
+      <h2>Measured on real open-source apps</h2>
+      <p class="lede">Measured with no configuration against four public Flutter apps. Every backend call in each app was labelled by hand and compared. The labels and the runner are in the repository, so anyone can rerun them.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>273 / 273</b><span>hand-labelled calls found across four apps</span></div>
+      <div class="stat"><b>99.3%</b><span>precision: two extras, both reported as unresolved</span></div>
+      <div class="stat"><b>4</b><span>client styles: package:http, Dio, Retrofit, dart:io</span></div>
+      <div class="stat"><b>2.7 s</b><span>to rescan Lichess's 536 Dart files, warm cache</span></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>App</th><th>How it calls the backend</th><th>Found</th><th>Precision</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Lichess mobile</strong><span class="note">536 files, Riverpod</span></td><td>package:http behind extension methods, a custom client, a batching layer and a custom request class</td><td class="num">139 / 139</td><td class="num">99.3%</td></tr>
+          <tr><td><strong>Paperless Mobile</strong><span class="note">Dio</span></td><td>a CRUD mixin whose path comes from a getter seven classes override</td><td class="num">80 / 80</td><td class="num">98.8%</td></tr>
+          <tr><td><strong>Superkauf</strong><span class="note">Retrofit</span></td><td>10 <span class="inline-code">@RestApi</span> interfaces, 42 methods</td><td class="num">45 / 45</td><td class="num">100%</td></tr>
+          <tr><td><strong>Compass</strong><span class="note">Flutter's architecture sample</span></td><td>dart:io HttpClient behind an ApiClient class, with path parameters</td><td class="num">9 / 9</td><td class="num">100%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">The two extras are calls whose URL comes from a server response or from retrying a failed request. They are reported as unresolved with their source line, never dropped. The first scan of a Flutter project takes longer (9 s for Lichess) while the analyzer links the framework once.</p>
+  </section>
+
+  <section id="support">
+    <div class="sec-head">
+      <span class="eyebrow">Support</span>
+      <h2>What it reads</h2>
+      <p class="lede">Version 0.1 covers REST, which is what almost every Flutter app uses. The other backend styles follow in order of how often apps use them.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Backend style</th><th>Libraries</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><strong>REST</strong></td><td>package:http, Dio, dart:io HttpClient, Retrofit, custom <span class="inline-code">BaseRequest</span> classes, any wrapper around them</td><td><span class="pill now">0.1</span></td></tr>
+          <tr><td><strong>GraphQL</strong></td><td>graphql, graphql_flutter, ferry. Operations from strings, <span class="inline-code">gql()</span> and .graphql files</td><td><span class="pill next">v0.2</span></td></tr>
+          <tr><td><strong>Firebase</strong></td><td>Firestore collection paths, Realtime Database refs, Cloud Functions callables</td><td><span class="pill next">v0.2</span></td></tr>
+          <tr><td><strong>Supabase</strong></td><td>Tables, RPC and Edge Functions</td><td><span class="pill next">v0.2</span></td></tr>
+          <tr><td><strong>Generated clients</strong></td><td>OpenAPI-generated Dart clients, even when the generated code isn't committed</td><td><span class="pill next">v0.2</span></td></tr>
+          <tr><td><strong>Realtime</strong></td><td>WebSocket URLs and socket.io events</td><td><span class="pill next">v0.2</span></td></tr>
+          <tr><td><strong>Interceptors</strong></td><td>Which interceptors (auth, retry) each call goes through, followed through dependency injection</td><td><span class="pill next">v0.2</span></td></tr>
+          <tr><td><strong>Screens and AI agents</strong></td><td>Trace each call up to the screens that trigger it, served to coding agents over MCP</td><td><span class="pill next">v0.3</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="sec-head">
+      <span class="eyebrow">FAQ</span>
+      <h2>Questions developers ask first</h2>
+    </div>
+    <div class="faq">
+      <details><summary>Does it run my app or call my backend?</summary><p>No. It only reads source code. It never builds or runs the app, never runs pub get, and makes no network calls of its own.</p></details>
+      <details><summary>Do I need to annotate my code or write a config file?</summary><p>No. Wrappers and URL helpers are discovered automatically. A config file is optional, for excluding hosts you don't care about (analytics, CDNs) or including a private shared package from git.</p></details>
+      <details><summary>Our app is on an older Flutter version. Does that matter?</summary><p>Not for the app. api_atlas reads the project's own dependency setup, so it only needs a project that has already been through pub get, as it is in any CI that builds the app. The tool itself needs Dart 3.13 or later to run; the release binaries need no Dart at all.</p></details>
+      <details><summary>What about monorepos and shared packages?</summary><p>Melos and pub workspaces are scanned as one project, including path dependencies. A shared package pulled from git can be included by name, so calls made inside it show up with the app's own.</p></details>
+      <details><summary>What happens with URLs built at runtime?</summary><p>They are reported as unresolved, with the source line and the expression that builds them. api_atlas prefers saying "unknown" over guessing a path.</p></details>
+      <details><summary>How do I install it?</summary><p>From pub.dev: <span class="inline-code">dart pub global activate api_atlas</span>. Or download a binary for Linux, macOS or Windows from the <a href="https://github.com/olildu/api_atlas/releases/latest">latest release</a>. In GitHub Actions, <span class="inline-code">uses: olildu/api_atlas@v0</span> installs it for you.</p></details>
+      <details><summary>Isn't a network inspector enough?</summary><p>An inspector only sees the calls you trigger while clicking through the app. api_atlas sees every call in the code, including error paths and screens nobody tested, and it can compare two branches.</p></details>
+      <details><summary>Is it open source?</summary><p>Yes, BSD-3-Clause, on <a href="https://github.com/olildu/api_atlas">GitHub</a>. The benchmark apps and their hand-checked answers are in the repository, so anyone can rerun the accuracy numbers.</p></details>
+    </div>
+  </section>
+
+  <footer>
+    <span class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>api_atlas</span>
+    <span>Built by <a href="https://github.com/olildu">Ebin Santhosh</a> · <a href="docs/">Docs</a> · <a href="https://pub.dev/packages/api_atlas">pub.dev</a> · <a href="https://github.com/olildu/api_atlas/blob/main/CHANGELOG.md">Changelog</a> · BSD-3-Clause</span>
+  </footer>
+</div>
+
+<script>
+  (function () {
+    var btn = document.getElementById('copy-install');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy');
+      function done() { btn.textContent = 'copied'; setTimeout(function () { btn.textContent = 'copy'; }, 1500); }
+      function fallback() {
+        var r = document.createRange(); r.selectNodeContents(btn.previousElementSibling);
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        btn.textContent = 'select + copy';
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else { fallback(); }
+    });
+  })();
+</script>
+</body>
+</html>

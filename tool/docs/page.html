@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>api_atlas docs</title>
+<meta name="description" content="How to install and use api_atlas: the list, check and diff commands, configuration, the GitHub Action and CI.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232f4fd8' stroke-width='2'%3E%3Cpath d='M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z'/%3E%3Cpath d='M9 3v15M15 6v15'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body class="docs">
+<a class="skip" href="#content">Skip to the documentation</a>
+<div class="docs-layout">
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <a class="brand" href="../">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>
+        api_atlas
+      </a>
+      <span class="version">v{{version}}</span>
+      <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="toc">Contents</button>
+    </div>
+    <div class="toc" id="toc">
+      <div class="search">
+        <label for="search">Search the docs</label>
+        <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="e.g. --fail-on-change">
+      </div>
+      <p class="no-results" id="no-results" role="status" hidden>No section matches.</p>
+      <nav aria-label="Documentation">
+        <ul>
+          <li><a href="#getting-started">Getting started</a></li>
+          <li><a href="#commands">Commands</a>
+            <ul>
+{{commands-nav}}
+            </ul>
+          </li>
+          <li><a href="#configuration">Configuration</a></li>
+          <li><a href="#github-action">GitHub Action</a></li>
+          <li><a href="#ci">CI usage</a></li>
+          <li><a href="#accuracy">Accuracy</a></li>
+          <li><a href="#limitations">Limitations</a></li>
+          <li><a href="#changelog">Changelog</a></li>
+        </ul>
+      </nav>
+    </div>
+  </aside>
+
+  <main id="content" tabindex="-1">
+    <header class="doc-head">
+      <h1>api_atlas documentation</h1>
+      <p class="lede">api_atlas reads a Flutter or Dart app's source and lists every backend call it can make. These pages cover installing it, the three commands, configuration, and running it on pull requests.</p>
+    </header>
+
+    <section class="doc-section" id="getting-started" aria-labelledby="getting-started-title">
+      <h2 id="getting-started-title">Getting started</h2>
+      <h3>Install</h3>
+      <p>From <a href="https://pub.dev/packages/api_atlas">pub.dev</a>, with Dart 3.13 or later:</p>
+      <div class="code" data-copy><pre aria-label="Install command"><code>dart pub global activate api_atlas</code></pre></div>
+      <p>This puts <code>api_atlas</code> in <code>~/.pub-cache/bin</code>; add that folder to your <code>PATH</code> if <code>dart</code> asks you to.</p>
+      <p>Or download a compiled binary from the <a href="https://github.com/olildu/api_atlas/releases/latest">latest GitHub release</a>, for Linux (x64, arm64), macOS (arm64, x64) or Windows (x64), with a <code>SHA256SUMS</code> file to verify it. A binary still needs a Dart SDK on the machine to read the <code>dart:</code> libraries. It uses <code>DART_SDK</code> when set, then the Flutter SDK the project was resolved with, then the <code>dart</code> on your <code>PATH</code>.</p>
+
+      <h3>Requirements</h3>
+      <ul>
+        <li>The project must be resolved first: run <code>flutter pub get</code> or <code>dart pub get</code> so <code>.dart_tool/package_config.json</code> exists. api_atlas never runs pub, never builds the app and never makes network calls.</li>
+        <li>Installing from pub.dev needs Dart 3.13 or later. The app you scan can target older SDKs.</li>
+        <li><code>diff</code> needs <code>git</code>.</li>
+      </ul>
+
+      <h3>First run</h3>
+      <div class="code" data-copy><pre aria-label="Commands"><code>cd my_app
+flutter pub get
+api_atlas list</code></pre></div>
+      <p>The path defaults to the current folder. Pass another one to scan from elsewhere: <code>api_atlas list ~/src/my_app</code>. In a pub workspace or a melos repository, point it at the app; its path dependencies and workspace packages are scanned with it.</p>
+
+      <h3>The summary cache</h3>
+      <p>The analyzer's linked library summaries are cached in <code>~/.cache/api_atlas</code> (<code>$XDG_CACHE_HOME/api_atlas</code> when that is set, <code>%LOCALAPPDATA%\api_atlas</code> on Windows). Set <code>API_ATLAS_CACHE</code> to use another folder. The first scan of a Flutter project links the framework once, and later scans reuse it: on a 536-file app the compiled binary takes 9 s the first time and 2.7 s after. The cache is shared by every project on the machine and is safe to delete. Cache the folder in CI; the GitHub Action does this for you.</p>
+    </section>
+
+    <section class="doc-section" id="commands" aria-labelledby="commands-title">
+      <h2 id="commands-title">Commands</h2>
+      <p>Each command takes the project path as an optional argument and prints to stdout. <code>-o &lt;file&gt;</code> writes to a file instead. Progress messages go to stderr, and only when it is a terminal, so piped output stays clean. Colour is used on a terminal unless <code>NO_COLOR</code> is set.</p>
+      <h3>Global options</h3>
+{{global-options}}
+      <h3>Exit codes for every command</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>64</code></td><td>The command line was wrong: an unknown option, a missing argument, or two output formats at once. The message says which.</td></tr>
+          <tr><td><code>66</code></td><td>The project couldn't be loaded: no <code>pubspec.yaml</code>, not resolved, an invalid <code>api_atlas.yaml</code>, or no Dart SDK found.</td></tr>
+          <tr><td><code>70</code></td><td>An internal error. Run again with <code>--verbose</code> for the stack trace and please <a href="https://github.com/olildu/api_atlas/issues">open an issue</a>.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+{{commands}}
+
+    <section class="doc-section" id="configuration" aria-labelledby="configuration-title">
+      <h2 id="configuration-title">Configuration</h2>
+      <p>Nothing needs configuring. For the cases that do, put an <code>api_atlas.yaml</code> next to the <code>pubspec.yaml</code> of the package you scan. Every key is optional and takes a list of strings; an unknown key is an error, so a typo doesn't go unnoticed.</p>
+      <div class="code" data-copy><pre aria-label="api_atlas.yaml"><code>include_packages: [shared_api]
+exclude_hosts: [www.google-analytics.com]
+exclude_paths: ['lib/generated/**']</code></pre></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>include_packages</code></td><td>Git or hosted dependencies to scan along with the app, by package name, for when the API client lives in a shared package. Path dependencies inside the repository and workspace packages are scanned without this. The package must be in the app's resolved dependencies.</td></tr>
+          <tr><td><code>exclude_hosts</code></td><td>Hosts whose calls are left out, matched exactly against the host of the call's base URL.</td></tr>
+          <tr><td><code>exclude_paths</code></td><td>Glob patterns, relative to the package root, for files to skip. Files the project's <code>analysis_options.yaml</code> excludes are skipped already, as are <code>*.freezed.dart</code> files and Retrofit's generated clients.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Ignoring a call</h3>
+      <p>Put <code>// api_atlas: ignore</code> at the end of the line that makes the call, or alone on the line above it, to leave that call out.</p>
+      <div class="code" data-copy><pre aria-label="Example"><code>// api_atlas: ignore
+final health = await dio.get('/healthz');
+await http.get(Uri.parse(debugUrl)); // api_atlas: ignore</code></pre></div>
+    </section>
+
+    <section class="doc-section" id="github-action" aria-labelledby="github-action-title">
+      <h2 id="github-action-title">GitHub Action</h2>
+      <p>The action runs <code>api_atlas diff</code> on each pull request and keeps one comment on it listing the backend calls the pull request adds, changes or removes. The comment is updated on every push and deleted when the diff becomes empty. With <code>openapi</code> set it also runs <code>api_atlas check</code> and fails the step on contract violations.</p>
+{{action-workflow}}
+      <p>The action doesn't set up Flutter or run pub get: do both before it, as above. The SDK on <code>PATH</code> must ship Dart 3.13 or later. It installs api_atlas from its own checkout, so the tool is exactly the version named in <code>uses:</code>.</p>
+      <p>It fetches the base branch itself. <code>fetch-depth: 0</code> lets it diff against the merge base, so changes merged into the base branch after yours branched off don't show up as reverted. It caches <code>~/.cache/api_atlas</code> keyed on your <code>pubspec.lock</code> files.</p>
+      <h3>Inputs</h3>
+{{action-inputs}}
+      <h3>Outputs</h3>
+{{action-outputs}}
+      <p>The report is also written to the job summary. Pull requests from forks get a read-only token, so the comment is skipped with a warning and the job summary is the place to look.</p>
+    </section>
+
+    <section class="doc-section" id="ci" aria-labelledby="ci-title">
+      <h2 id="ci-title">CI usage</h2>
+      <p>Outside GitHub Actions, the commands work in any CI once the project is resolved. Fetch enough history for the base ref to exist, and cache <code>~/.cache/api_atlas</code> between runs.</p>
+      <div class="code" data-copy><pre aria-label="CI commands"><code>git fetch --no-tags origin main
+api_atlas diff origin/main --md -o api-changes.md --fail-on-change
+api_atlas check --openapi backend/openapi.yaml</code></pre></div>
+      <p>The first command fails the job when any backend call changed and leaves a Markdown report you can post; the file is empty when nothing changed. The second fails when the app calls something the spec doesn't serve. Drop <code>--fail-on-change</code> to report without failing.</p>
+      <p>For scripts, <code>--json</code> on any command prints a versioned schema. Read the <code>schema</code> number before the rest.</p>
+    </section>
+
+    <section class="doc-section" id="accuracy" aria-labelledby="accuracy-title">
+      <h2 id="accuracy-title">Accuracy</h2>
+{{accuracy}}
+      <p>The apps, the commits they were measured at and the hand-labelled lists are in <a href="https://github.com/olildu/api_atlas/tree/main/benchmark"><code>benchmark/</code></a>, so the numbers can be rerun.</p>
+    </section>
+
+    <section class="doc-section" id="limitations" aria-labelledby="limitations-title">
+      <h2 id="limitations-title">Limitations</h2>
+      <p>api_atlas follows HTTP calls made through package:http, Dio, dart:io's <code>HttpClient</code> and Retrofit interfaces, including the wrappers and URL helpers around them. These are not covered yet:</p>
+      <ul>
+        <li>GraphQL operations, Firebase (Firestore, callable functions), Supabase, WebSockets, and clients generated from an OpenAPI spec. Planned for v0.2.</li>
+        <li>Interceptors per call: which of the client's interceptors apply to each request. Planned for v0.2.</li>
+        <li>Screen tracing: which screens and widgets can reach each endpoint. Planned for v0.3.</li>
+      </ul>
+      <p>A URL that only exists at runtime, such as one taken from a server response, can't be known from the source. Those calls are listed as unresolved with the code that builds them, never dropped.</p>
+    </section>
+
+    <section class="doc-section" id="changelog" aria-labelledby="changelog-title">
+      <h2 id="changelog-title">Changelog</h2>
+      <p>What changed in each release is in <a href="https://github.com/olildu/api_atlas/blob/main/CHANGELOG.md">CHANGELOG.md on GitHub</a>. Bugs and requests go to the <a href="https://github.com/olildu/api_atlas/issues">issue tracker</a>.</p>
+    </section>
+
+    <footer class="doc-foot">
+      <span><a href="../">api_atlas</a> · <a href="https://pub.dev/packages/api_atlas">pub.dev</a> · <a href="https://github.com/olildu/api_atlas">GitHub</a> · <a href="../llms.txt">llms.txt</a> · BSD-3-Clause</span>
+    </footer>
+  </main>
+</div>
+<script>
+(() => {
+  document.documentElement.classList.add('js');
+
+  const toggle = document.querySelector('.menu-toggle');
+  const toc = document.getElementById('toc');
+  const setOpen = (open) => {
+    toggle.setAttribute('aria-expanded', String(open));
+    toc.classList.toggle('open', open);
+  };
+  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+  toc.addEventListener('click', (event) => { if (event.target.closest('a')) setOpen(false); });
+
+  const search = document.getElementById('search');
+  const noResults = document.getElementById('no-results');
+  const sections = [...document.querySelectorAll('.doc-section')];
+  const items = new Map([...toc.querySelectorAll('a[href^="#"]')].map((a) => [a.hash.slice(1), a.parentElement]));
+  const filter = () => {
+    const terms = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const section of sections) {
+      const text = section.textContent.toLowerCase();
+      const hit = terms.every((term) => text.includes(term));
+      section.hidden = !hit;
+      if (hit) shown++;
+      const item = items.get(section.id);
+      if (item) item.hidden = !hit;
+    }
+    for (const item of toc.querySelectorAll('li')) {
+      if (item.querySelector('li:not([hidden])')) item.hidden = false;
+    }
+    noResults.hidden = shown > 0;
+  };
+  search.addEventListener('input', filter);
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { search.value = ''; filter(); }
+  });
+
+  for (const block of document.querySelectorAll('[data-copy]')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy';
+    button.textContent = 'Copy';
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(block.querySelector('code').textContent);
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Press Ctrl+C';
+        getSelection().selectAllChildren(block.querySelector('code'));
+      }
+      setTimeout(() => { button.textContent = 'Copy'; }, 1600);
+    });
+    block.append(button);
+  }
+})();
+</script>
+</body>
+</html>

@@ -9,5 +9,8 @@ build/
 action.yml
 benchmark/
 docs/
+site/
 spikes/
 test/fixtures/
+tool/
+test/docs_test.dart
