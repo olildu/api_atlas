@@ -19,5 +19,3 @@ class OrdersRepository {
 
   Future<void> place(Map<String, Object?> order) => _api.post('/v1/orders', order);
 }
-
-Future<void> cancel(ApiClient api, int id) => api.post('/v2/orders/$id/cancel', null);
