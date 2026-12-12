@@ -1,0 +1,6 @@
+name: atlas_spike
+publish_to: none
+environment:
+  sdk: ^3.13.0
+dependencies:
+  analyzer: ^14.7.0
