@@ -54,6 +54,7 @@ void main() {
       'lint',
       'privacy',
       'export',
+      'mcp',
     ]);
     List<String> options(String command) => [
       for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,

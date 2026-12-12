@@ -87,9 +87,9 @@ void main() {
 
     test('reuse one scan until a Dart file changes', () async {
       final projects = ProjectCache(
-        scanner: (workspace) {
+        scanner: (workspace, {callerDepth = 0}) {
           scans++;
-          return scan(workspace);
+          return scan(workspace, callerDepth: callerDepth);
         },
       );
       final tools = atlasTools(projects);

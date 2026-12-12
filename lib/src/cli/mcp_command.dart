@@ -9,11 +9,6 @@ import '../mcp/tools.dart';
 import 'docs.dart';
 
 class McpCommand extends Command<int> implements Documented {
-  McpCommand({this.extraTools = const []});
-
-  /// More tools, each built on the same project cache.
-  final List<List<McpTool> Function(ProjectCache projects)> extraTools;
-
   @override
   String get name => 'mcp';
 
@@ -32,7 +27,12 @@ class McpCommand extends Command<int> implements Documented {
         'when it asks many questions in a row: the server keeps each project scanned and scans it again only '
         'when a Dart file changes.',
     example: 'claude mcp add api_atlas -- api_atlas mcp',
-    exampleOutput: '',
+    exampleOutput: '''
+# An agent calls list_calls with {"path": "example", "filter": "orders"}:
+POST  https://api.example.com/v1/orders  lib/orders_api.dart:20  via ApiClient.post
+GET  https://api.example.com/v1/orders/{id}  lib/orders_api.dart:18  via ApiClient.get
+
+2 of 2 calls.''',
     exitCodes: {0: 'The client closed the connection.'},
     guides: [
       DocGuide('Adding it to a client', [
@@ -43,7 +43,8 @@ class McpCommand extends Command<int> implements Documented {
       ]),
       DocGuide('Tools', [
         '`list_calls` (with `filter` and `kind`), `call_details` for one `file:line`, `hosts`, `check` against '
-            'an OpenAPI spec or GraphQL schema, and `diff` against a git ref.',
+            'an OpenAPI spec or GraphQL schema, `diff` against a git ref, `usage` for an endpoint or field, '
+            '`screens`, `lint`, `privacy`, and `export` as a .http file, Postman collection or mock client.',
       ]),
     ],
   );
@@ -51,7 +52,7 @@ class McpCommand extends Command<int> implements Documented {
   @override
   Future<int> run() async {
     final projects = ProjectCache();
-    final server = McpServer([...atlasTools(projects), for (final tools in extraTools) ...tools(projects)]);
+    final server = McpServer(atlasTools(projects));
     await server.serve(stdin.transform(utf8.decoder).transform(const LineSplitter()), stdout);
     return 0;
   }

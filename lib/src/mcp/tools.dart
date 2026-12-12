@@ -10,7 +10,18 @@ import '../diff/base_ref.dart';
 import '../diff/diff.dart';
 import '../diff/render.dart';
 import '../inventory/operation.dart';
+import '../export/calls.dart';
+import '../export/http_file.dart';
+import '../export/mock_client.dart';
+import '../export/postman.dart';
+import '../lint/lint.dart';
+import '../lint/report.dart';
 import '../out/hosts.dart';
+import '../out/privacy.dart';
+import '../privacy/privacy.dart';
+import '../screens/screens.dart';
+import '../usage/render.dart';
+import '../usage/usage.dart';
 import 'projects.dart';
 import 'server.dart';
 
@@ -127,6 +138,92 @@ List<McpTool> atlasTools(ProjectCache projects) => [
       final path = requireString(args, 'path');
       final base = await scanAtRef(path, requireString(args, 'base_ref'));
       return renderDiffText(InventoryDiff.between(base, await projects.inventory(path)));
+    },
+  ),
+  McpTool(
+    name: 'usage',
+    description:
+        'Who uses an endpoint or a GraphQL field: every operation and place that calls `GET /users/{id}` or '
+        'selects `User.email`. Use before changing or removing something on the backend.',
+    inputSchema: _schema(
+      {
+        'path': _path,
+        'target': {
+          'type': 'string',
+          'description':
+              'A REST call (`GET /users/{id}`, `/users/{id}`, a full URL) or a GraphQL field '
+              '(`User.email`, `me.email`, `email`).',
+        },
+        'graphql_schema': {
+          'type': 'string',
+          'description': 'GraphQL schema file, to match `Type.field` exactly instead of by name.',
+        },
+      },
+      required: ['path', 'target'],
+    ),
+    call: (args) async {
+      final text = requireString(args, 'target');
+      final target = UsageTarget.parse(text) ?? (throw ToolArgumentException('Not a REST call or field: $text'));
+      final schemaPath = optionalString(args, 'graphql_schema');
+      final schema = schemaPath == null ? null : await GraphqlSchema.load(schemaPath);
+      final inventory = await projects.inventory(requireString(args, 'path'));
+      return renderUsageText(target, [
+        (ref: null, usage: findUsage(inventory, target, schema: schema)),
+      ], byName: schema == null && needsSchema(target));
+    },
+  ),
+  McpTool(
+    name: 'screens',
+    description:
+        'Which screens (widgets) lead to which backend calls, following the code up from each call through '
+        'methods, Blocs and callbacks.',
+    inputSchema: _schema({'path': _path}, required: ['path']),
+    call: (args) async =>
+        renderScreens(findScreens(await projects.inventory(requireString(args, 'path'), callerDepth: screenDepth))),
+  ),
+  McpTool(
+    name: 'lint',
+    description:
+        'Network and release problems: calls in build(), calls in loops, plain http, development hosts, '
+        'secrets in URLs, the same call from many places.',
+    inputSchema: _schema({'path': _path}, required: ['path']),
+    call: (args) async =>
+        renderLintText(lint(await projects.inventory(requireString(args, 'path'), callerDepth: buildDepth))),
+  ),
+  McpTool(
+    name: 'privacy',
+    description:
+        'Every host the app talks to, first- or third-party with the vendor, and the data-collecting SDKs it '
+        'depends on. A starting point for store privacy forms.',
+    inputSchema: _schema({'path': _path}, required: ['path']),
+    call: (args) async {
+      final path = requireString(args, 'path');
+      return renderPrivacyMarkdown(privacyReport(await projects.inventory(path), await projects.workspace(path)));
+    },
+  ),
+  McpTool(
+    name: 'export',
+    description:
+        'The calls as test material: a .http file (VS Code REST Client, JetBrains), a Postman collection, or '
+        'a Dart MockClient for tests. Returns the file contents.',
+    inputSchema: _schema(
+      {
+        'path': _path,
+        'format': {
+          'type': 'string',
+          'enum': ['http', 'postman', 'mock'],
+        },
+      },
+      required: ['path', 'format'],
+    ),
+    call: (args) async {
+      final export = Export.of(await projects.inventory(requireString(args, 'path')));
+      return switch (requireString(args, 'format')) {
+        'http' => renderHttpFile(export),
+        'postman' => renderPostman(export),
+        'mock' => renderMockClient(export),
+        final other => throw ToolArgumentException('Unknown format `$other`: use http, postman or mock.'),
+      };
     },
   ),
 ];

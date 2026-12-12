@@ -13,6 +13,7 @@ import 'diff_command.dart';
 import 'export_command.dart';
 import 'lint_command.dart';
 import 'list_command.dart';
+import 'mcp_command.dart';
 import 'privacy_command.dart';
 import 'screens_command.dart';
 import 'usage_command.dart';
@@ -72,6 +73,7 @@ class AtlasRunner extends CommandRunner<int> {
     addCommand(LintCommand(this.console, callerScanner));
     addCommand(PrivacyCommand(this.console, scanner, loader ?? loadWorkspace));
     addCommand(ExportCommand(this.console, scanner));
+    addCommand(McpCommand());
   }
 
   final Console console;

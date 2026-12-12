@@ -12,6 +12,7 @@ Lists every backend call a Flutter or Dart app makes, by reading its source.
 - [`api_atlas lint`](#cmd-lint): Find backend calls that waste requests or are unsafe to release.
 - [`api_atlas privacy`](#cmd-privacy): List the hosts an app talks to and the SDKs in it that collect data.
 - [`api_atlas export`](#cmd-export): Write the backend calls as requests to send by hand or mocks for tests.
+- [`api_atlas mcp`](#cmd-mcp): Answer questions about backend calls for AI agents, as an MCP server on stdio.
 
 ## Global options
 
@@ -515,3 +516,44 @@ The output above is from the `example/` app in the repository. Request bodies ar
 `--format mock` writes a Dart library with a `mockBackend()` function that returns a `MockClient`. Each REST call is a route that matches the method and path, with placeholders matching any one segment, and answers `{}` with status 200 until you fill in its `TODO`. Any other request gets a 404 naming it, so a test that calls something unexpected fails with a clear message.
 
 Paths under a known host are matched from the start; paths under a base URL set at runtime may follow the base's own path, as in `/api/v1/orders`. The host is not matched. GraphQL operations are not mocked. The file passes `dart format` at the default width, and needs `http` in the dev dependencies.
+
+<a id="cmd-mcp"></a>
+
+## api_atlas mcp: Serve agents over MCP
+
+Runs a Model Context Protocol server on stdin and stdout, so an AI coding agent can ask what an app calls, where, through which wrappers, and what changed, without scanning the project on every question.
+
+Agents with a shell can run the other commands directly. Use this when the agent has no shell, or when it asks many questions in a row: the server keeps each project scanned and scans it again only when a Dart file changes.
+
+```
+api_atlas mcp [arguments]
+```
+
+No options.
+
+### Example
+
+```
+$ claude mcp add api_atlas -- api_atlas mcp
+# An agent calls list_calls with {"path": "example", "filter": "orders"}:
+POST  https://api.example.com/v1/orders  lib/orders_api.dart:20  via ApiClient.post
+GET  https://api.example.com/v1/orders/{id}  lib/orders_api.dart:18  via ApiClient.get
+
+2 of 2 calls.
+```
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The client closed the connection. |
+
+### Adding it to a client
+
+Claude Code: `claude mcp add api_atlas -- api_atlas mcp`. Cursor, Windsurf and others take a JSON entry such as `{"mcpServers": {"api_atlas": {"command": "api_atlas", "args": ["mcp"]}}}`.
+
+Every tool takes `path`, the project folder, so one server answers for any number of projects. The project must be resolved with `pub get`, as for the other commands.
+
+### Tools
+
+`list_calls` (with `filter` and `kind`), `call_details` for one `file:line`, `hosts`, `check` against an OpenAPI spec or GraphQL schema, `diff` against a git ref, `usage` for an endpoint or field, `screens`, `lint`, `privacy`, and `export` as a .http file, Postman collection or mock client.

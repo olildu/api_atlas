@@ -13,30 +13,39 @@ import '../workspace/workspace.dart';
 class ProjectCache {
   ProjectCache({this.scanner = _scanWorkspace});
 
-  final Future<Inventory> Function(Workspace workspace) scanner;
+  final Future<Inventory> Function(Workspace workspace, {int callerDepth}) scanner;
   final _projects = <String, _Project>{};
 
-  Future<Inventory> inventory(String path) async {
+  /// The scan of the project at [path]. With a [callerDepth], the scan also
+  /// holds the call graph that many calls above each request; a scan with a
+  /// deeper graph answers shallower questions too.
+  Future<Inventory> inventory(String path, {int callerDepth = 0}) async {
     final workspace = await loadWorkspace(path);
     final fingerprint = _fingerprint(workspace);
     final cached = _projects[workspace.root];
-    if (cached != null && cached.fingerprint == fingerprint) return cached.inventory;
-    final inventory = await scanner(workspace);
-    _projects[workspace.root] = _Project(inventory, fingerprint);
+    if (cached != null && cached.fingerprint == fingerprint && cached.callerDepth >= callerDepth) {
+      return cached.inventory;
+    }
+    final inventory = await scanner(workspace, callerDepth: callerDepth);
+    _projects[workspace.root] = _Project(inventory, fingerprint, callerDepth);
     return inventory;
   }
+
+  Future<Workspace> workspace(String path) => loadWorkspace(path);
 
   /// Forgets [path], or every project.
   void clear([String? path]) => path == null ? _projects.clear() : _projects.remove(p.normalize(p.absolute(path)));
 }
 
-Future<Inventory> _scanWorkspace(Workspace workspace) => scan(workspace);
+Future<Inventory> _scanWorkspace(Workspace workspace, {int callerDepth = 0}) =>
+    scan(workspace, callerDepth: callerDepth);
 
 class _Project {
-  _Project(this.inventory, this.fingerprint);
+  _Project(this.inventory, this.fingerprint, this.callerDepth);
 
   final Inventory inventory;
   final String fingerprint;
+  final int callerDepth;
 }
 
 /// File count and newest modification time of the Dart files scanned. Cheap
