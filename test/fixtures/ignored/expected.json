@@ -1,0 +1,5 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/config", "baseUrl": "https://api.example.com", "file": "lib/telemetry.dart", "line": 8, "confidence": "resolved"}
+  ]
+}

@@ -293,6 +293,17 @@ What changed from the plan, and why:
 - Uses two analyzer implementation classes (`AnalysisContextCollectionImpl`,
   `EvictingFileByteStore`). Keep the analyzer pinned to 14.x.
 
+## Milestones 3–5 notes (2026-12-12)
+
+- `diff` compares calls by method and path. A base URL counts only when both refs know it and
+  it differs: older Lichess code always prefixed the host and newer code doesn't, which
+  otherwise showed 44 false "changes".
+- `diff` resolves symlinks before relating the project to the git root (macOS temp folders).
+- **Interceptors per operation moved to v0.2.** In real apps the client is built in a factory and
+  injected through constructors (Paperless: a `ValueNotifier<Dio>` passed into every API class),
+  so linking a call to its interceptors needs the object tracking planned for the caller graph. A
+  same-class-only version would look complete and not be. `list --hosts` ships instead.
+
 ## Milestones
 
 | # | Milestone | Done when |
@@ -301,10 +312,10 @@ What changed from the plan, and why:
 | 0.5 | ✅ Done 2026-12-12: agent benchmark and wrapper-following prototype | Results above |
 | 1 | ✅ Done 2026-12-12: workspace loading, pre-filter, rounds-based resolution, inventory model, `list` | Compass 9/9; Lichess 97.1% recall, 97.8% precision; 0.75 GB warm (2.1 GB on the first, cold run). See "Milestone 1 results" |
 | 2 | ✅ Done 2026-12-12: Dio options and base URLs, Retrofit, constant collections, overridden members | Corpus of 4 apps: 273/273 recall, 99.3% precision (see README) |
-| 3 | `diff` with git worktrees and the summary cache, plus markdown PR output | A real Lichess PR that touched an endpoint produces the right comment |
-| 4 | `check --openapi` | Fixture backend spec: unknown, unused and mismatched operations all reported |
-| 5 | GitHub Action and CI exit codes | The action comments on a test PR in a sample repo |
-| 6 | Publish v0.1.0 | pub.dev score 160, binary releases, README showing the measured corpus numbers and a PR-comment screenshot |
+| 3 | ✅ Done 2026-12-12: `diff` with git worktrees, markdown PR output | Lichess over 40 commits reports exactly the 2 calls added by its "external engines" commit |
+| 4 | ✅ Done 2026-12-12: `check --openapi` (OpenAPI 3, Swagger 2) | Fixture specs: unknown, unused and mismatched operations all reported |
+| 5 | ✅ Done 2026-12-12: GitHub Action, CI and release workflows | On PR #1 the action posted one comment, then updated it in place after a second push |
+| 6 | Publish v0.1.0 (ready; waiting on Ebin to tag and publish) | pub.dev score 160, binary releases, README showing the measured corpus numbers and a PR-comment screenshot |
 | 7 | v0.2 protocols (GraphQL, Firestore, Supabase, callables, OpenAPI clients, sockets, batch tables) | Immich and Habo added to the corpus and passing |
 | 8 | v0.3 caller graph, `who-calls` and MCP | Traces for the five milestone 0.5 questions match the agents' answers, with `may reach` labels where they differed |
 

@@ -47,7 +47,7 @@ void main() {
 
   test('rejects --json with --md', () async {
     expect(await run(['list', '--json', '--md'], scanner: fake), 64);
-    expect(err.toString(), contains('Use only one of --json and --md.'));
+    expect(err.toString(), contains('Use only one of --json, --md and --hosts.'));
     expect(out.toString(), isEmpty);
   });
 

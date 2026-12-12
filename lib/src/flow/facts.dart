@@ -14,6 +14,7 @@ class CallSite {
     required this.line,
     required this.column,
     this.client,
+    this.ignored = false,
   });
 
   final String callee;
@@ -38,6 +39,10 @@ class CallSite {
   /// Set when [callee] is a client API. Its URL, method and the client's
   /// base URL are then in [args] under [urlKey], [methodKey] and [baseKey].
   final ClientCall? client;
+
+  /// Marked with `// api_atlas: ignore` on its line or the line above. Still
+  /// used to learn wrappers, never reported.
+  final bool ignored;
 }
 
 const urlKey = '#url';

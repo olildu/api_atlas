@@ -75,6 +75,13 @@ class _Extractor extends RecursiveAstVisitor<void> {
 
   ExecutableElement? _executable;
 
+  /// A trailing `// api_atlas: ignore` covers its own line; one on a line of
+  /// its own covers the next line, as with the analyzer's `// ignore:`.
+  late final Set<int> _ignoredLines = {
+    for (final (index, line) in unit.content.split('\n').indexed)
+      if (line.contains('// api_atlas: ignore')) line.trimLeft().startsWith('//') ? index + 2 : index + 1,
+  };
+
   @override
   void visitMethodDeclaration(MethodDeclaration node) =>
       _inside(node.declaredFragment?.element, node.body, () => super.visitMethodDeclaration(node));
@@ -229,6 +236,7 @@ class _Extractor extends RecursiveAstVisitor<void> {
       line: location.lineNumber,
       column: location.columnNumber,
       client: client,
+      ignored: _ignoredLines.contains(location.lineNumber),
     );
     facts.calls.add(site);
   }

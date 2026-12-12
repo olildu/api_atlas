@@ -64,6 +64,7 @@ class Solver {
 
     final byKey = <String, Operation>{};
     for (final site in _calls) {
+      if (site.ignored) continue;
       final request = _request(site);
       if (request == null) continue;
       final caller = site.caller;

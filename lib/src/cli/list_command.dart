@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 
 import '../inventory/inventory.dart';
+import '../out/hosts.dart';
 import '../out/json.dart';
 import '../out/markdown.dart';
 import '../out/summary.dart';
@@ -10,13 +11,14 @@ import '../out/table.dart';
 import 'console.dart';
 import 'runner.dart';
 
-enum _Format { table, json, markdown }
+enum _Format { table, json, markdown, hosts }
 
 class ListCommand extends Command<int> {
   ListCommand(this.console, this.scanner) {
     argParser
       ..addFlag('json', negatable: false, help: 'Print JSON (versioned schema).')
       ..addFlag('md', negatable: false, help: 'Print a Markdown report.')
+      ..addFlag('hosts', negatable: false, help: 'Print one line per host the app calls, with counts.')
       ..addOption('output', abbr: 'o', valueHelp: 'file', help: 'Write to a file instead of stdout.');
   }
 
@@ -38,12 +40,13 @@ class ListCommand extends Command<int> {
   @override
   Future<int> run() async {
     final results = argResults!;
-    final format = switch ((results.flag('json'), results.flag('md'))) {
-      (true, true) => usageException('Use only one of --json and --md.'),
-      (true, false) => _Format.json,
-      (false, true) => _Format.markdown,
-      (false, false) => _Format.table,
-    };
+    final chosen = [
+      if (results.flag('json')) _Format.json,
+      if (results.flag('md')) _Format.markdown,
+      if (results.flag('hosts')) _Format.hosts,
+    ];
+    if (chosen.length > 1) usageException('Use only one of --json, --md and --hosts.');
+    final format = chosen.firstOrNull ?? _Format.table;
     final path = switch (results.rest) {
       [] => '.',
       [final path] => path,
@@ -70,5 +73,6 @@ class ListCommand extends Command<int> {
     _Format.table => renderTable(inventory, color: color),
     _Format.json => renderJson(inventory),
     _Format.markdown => renderMarkdown(inventory),
+    _Format.hosts => renderHosts(inventory),
   };
 }

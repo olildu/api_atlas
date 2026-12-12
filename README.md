@@ -19,18 +19,20 @@ POST    /api/rel/block/{userId}          lib/src/model/relation/relation_reposit
 ```
 dart pub global activate --source git https://github.com/olildu/api_atlas
 
-api_atlas list [path] [--json | --md] [-o file]
+api_atlas list [path] [--json | --md | --hosts] [-o file]
 api_atlas diff <base-ref> [path] [--json | --md] [-o file] [--fail-on-change]
 api_atlas check [path] --openapi <spec> [--host <host>] [--json | --md] [-o file]
 ```
 
-- `list` prints every call with its method, path, base URL, location and the wrapper it goes through. Calls whose URL is only known at runtime are marked with `*` and kept, with the code that builds them.
+- `list` prints every call with its method, path, base URL, location and the wrapper it goes through. Calls whose URL is only known at runtime are marked with `*` and kept, with the code that builds them. `--hosts` prints one line per host instead, for a quick look at everything the app talks to.
 - `diff` scans the project as it was at `<base-ref>` (in a temporary git worktree) and prints the calls added, changed and removed since. Calls are compared by method and path, so moving code around is not a change. `--md` prints nothing when nothing changed.
 - `check` compares the calls with an OpenAPI 3 or Swagger 2 spec: calls the spec doesn't have, calls using a method the spec doesn't allow, and spec operations the app never calls. It exits with 1 when the app calls something the spec doesn't serve.
 
 The project has to be resolved already (`flutter pub get` or `dart pub get`); api_atlas never runs pub, builds the app or makes network calls. It analyzes with the SDK it runs on, or, as a compiled binary, with `DART_SDK`, the project's Flutter SDK, or the `dart` on `PATH`.
 
 Linked library summaries are cached in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it). The first scan of a Flutter project links the framework once; later scans reuse it. Cache that folder in CI.
+
+To leave a call out, put `// api_atlas: ignore` at the end of its line or on the line above it.
 
 Optional `api_atlas.yaml` next to the pubspec:
 
