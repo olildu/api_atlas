@@ -15,7 +15,7 @@ import '../workspace/workspace.dart';
 /// analyzed at its current version.
 Future<Inventory> scanAtRef(String path, String ref) async {
   final root = p.normalize(p.absolute(path));
-  final gitRoot = (await _git(root, ['rev-parse', '--show-toplevel'])).trim();
+  final gitRoot = Directory((await _git(root, ['rev-parse', '--show-toplevel'])).trim()).resolveSymbolicLinksSync();
   final commit = (await _git(root, ['rev-parse', '--verify', '--quiet', '$ref^{commit}'], what: 'resolve $ref')).trim();
 
   final temp = await Directory.systemTemp.createTemp('api_atlas_');
@@ -23,7 +23,8 @@ Future<Inventory> scanAtRef(String path, String ref) async {
   try {
     await _git(gitRoot, ['worktree', 'add', '--detach', '--quiet', tree, commit], what: 'check out $ref');
     await _copyPackageConfigs(from: gitRoot, to: tree);
-    final relative = p.relative(root, from: gitRoot);
+    // git reports the real path; on macOS the temp folder alone is a symlink.
+    final relative = p.relative(Directory(root).resolveSymbolicLinksSync(), from: gitRoot);
     final baseRoot = p.normalize(p.join(tree, relative));
     if (!File(p.join(baseRoot, 'pubspec.yaml')).existsSync()) {
       return Inventory(root: root, operations: const [], stats: _noStats);

@@ -67,12 +67,12 @@ void main() {
   });
 
   group('table', () {
-    test('aligns columns without colour', () {
+    test('aligns columns without colour, with the base URL in front of the path', () {
       expect(renderTable(inventory), '''
-GET     /users/{id}     lib/api/users.dart:12           ApiClient.get
-POST    /search|all     lib/search.dart:7
-?       /upload         lib/io/upload_service.dart:140  Uploader.send
-DELETE  (unresolved) *  lib/misc.dart:3
+GET     https://api.example.com/users/{id}  lib/api/users.dart:12           ApiClient.get
+POST    /search|all                         lib/search.dart:7
+?       /upload                             lib/io/upload_service.dart:140  Uploader.send
+DELETE  (unresolved) *                      lib/misc.dart:3
 
 4 operations · 1 unresolved · 32 wrappers · 536 files (210 resolved) · 16.2 s
 ''');
@@ -81,9 +81,12 @@ DELETE  (unresolved) *  lib/misc.dart:3
     test('colours methods only when asked', () {
       expect(renderTable(inventory), isNot(contains('\x1B[')));
       final coloured = renderTable(inventory, color: true);
-      expect(coloured, startsWith('\x1B[32mGET   \x1B[0m  /users/{id}     lib/'));
+      expect(coloured, startsWith('\x1B[32mGET   \x1B[0m  https://api.example.com/users/{id}  lib/'));
       expect(coloured, contains('\x1B[33mPOST  \x1B[0m'));
-      expect(coloured, contains('\x1B[31mDELETE\x1B[0m  \x1B[2m(unresolved) *\x1B[0m  lib/misc.dart:3\n'));
+      expect(
+        coloured,
+        contains('\x1B[31mDELETE\x1B[0m  \x1B[2m(unresolved) *                    \x1B[0m  lib/misc.dart:3\n'),
+      );
       expect(coloured, contains('\n?       /upload'));
     });
 

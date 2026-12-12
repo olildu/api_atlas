@@ -1,0 +1,26 @@
+name: Action self-test
+
+on:
+  pull_request:
+    paths:
+      - example/**
+      - action.yml
+      - lib/**
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+        working-directory: example
+      - uses: ./
+        with:
+          path: example

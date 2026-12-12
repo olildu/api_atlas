@@ -32,7 +32,7 @@ typedef _Row = ({Operation op, List<String> cells});
 
 _Row _row(Operation op) {
   final heuristic = op.confidence == Confidence.heuristic;
-  final path = op.path.isEmpty ? '(unresolved)' : op.path;
+  final path = op.path.isEmpty ? '(unresolved)' : '${op.baseUrl ?? ''}${op.path}';
   return (op: op, cells: [op.method, heuristic ? '$path *' : path, '${op.location}', ?op.via.firstOrNull]);
 }
 

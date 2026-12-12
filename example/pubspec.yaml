@@ -1,0 +1,9 @@
+name: api_atlas_example
+description: A small app whose backend calls api_atlas lists.
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  dio: ^5.4.0
