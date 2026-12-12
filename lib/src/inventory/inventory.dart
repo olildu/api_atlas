@@ -1,3 +1,4 @@
+import '../flow/call_graph.dart';
 import 'operation.dart';
 
 /// Version of the JSON written by `api_atlas list --json`. Bump it on any
@@ -44,7 +45,7 @@ class ScanStats {
 }
 
 class Inventory {
-  const Inventory({required this.root, required this.operations, required this.stats});
+  const Inventory({required this.root, required this.operations, required this.stats, this.calls});
 
   /// Absolute path of the scanned workspace.
   final String root;
@@ -53,6 +54,10 @@ class Inventory {
   final List<Operation> operations;
 
   final ScanStats stats;
+
+  /// Who calls whom, when the scan was asked to follow callers. Not part of
+  /// the JSON.
+  final CallGraph? calls;
 
   Iterable<Operation> get unresolved => operations.where((o) => o.confidence == Confidence.heuristic);
 

@@ -338,7 +338,8 @@ class Evaluator {
     if (callee is ExecutableElement && _isUri(callee.enclosingElement)) {
       if (callee is MethodElement && !callee.isStatic) {
         return switch (name) {
-          'toString' || 'replace' || 'normalizePath' || 'removeFragment' => eval(e.target),
+          'replace' => _withQuery(eval(e.target), _namedArg(e.argumentList, 'queryParameters')),
+          'toString' || 'normalizePath' || 'removeFragment' => eval(e.target),
           'resolve' => _concat([eval(e.target), eval(e.argumentList.arguments.firstOrNull?.argumentExpression)]),
           _ => null,
         };
@@ -371,12 +372,40 @@ class Evaluator {
         if (a is! NamedArgument) a.argumentExpression,
     ];
     return switch (constructor) {
-      'new' || '' => _uriFromParts(named('scheme'), named('host'), named('path')),
+      'new' || '' => _withQuery(_uriFromParts(named('scheme'), named('host'), named('path')), named('queryParameters')),
       'parse' || 'tryParse' || 'decodeFull' || 'encodeFull' => eval(positional.firstOrNull),
-      'https' ||
-      'http' => _uriFromParts(null, positional.firstOrNull, positional.elementAtOrNull(1), scheme: constructor),
+      'https' || 'http' => _withQuery(
+        _uriFromParts(null, positional.firstOrNull, positional.elementAtOrNull(1), scheme: constructor),
+        positional.elementAtOrNull(2),
+      ),
       _ => null,
     };
+  }
+
+  Expression? _namedArg(ArgumentList args, String name) => _named(args.arguments, name);
+
+  /// [url] followed by the names of the query parameters in [parameters],
+  /// when that is a map literal with string keys: `?page=&q=`. The values
+  /// are left out; only the names are reported.
+  Template? _withQuery(Template? url, Expression? parameters) {
+    if (url == null || parameters == null) return url;
+    final names = queryNames(parameters);
+    if (names.isEmpty) return url;
+    final separator = url.render().contains('?') ? '&' : '?';
+    return url + Template.text('$separator${names.map((n) => '$n=').join('&')}');
+  }
+
+  /// The string keys of a map literal, such as Dio's `queryParameters:`.
+  List<String> queryNames(Expression parameters) {
+    var e = parameters.unParenthesized;
+    if (e case SimpleIdentifier(element: LocalVariableElement() && final local) when locals[local] != null) {
+      e = locals[local]!.unParenthesized;
+    }
+    if (e is! SetOrMapLiteral) return const [];
+    return [
+      for (final element in e.elements)
+        if (element case MapLiteralEntry(key: SimpleStringLiteral(:final value))) value,
+    ];
   }
 
   Template? _uriFromParts(Expression? schemeArg, Expression? hostArg, Expression? pathArg, {String? scheme}) {

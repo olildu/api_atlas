@@ -45,6 +45,7 @@ class Operation {
     this.expression,
     this.fields = const [],
     this.document,
+    this.query = const [],
   });
 
   /// Upper-case HTTP method, or `?` when it couldn't be determined. For
@@ -82,6 +83,10 @@ class Operation {
   /// collapsed. Values only known at runtime are left as blanks.
   final String? document;
 
+  /// Names of the query parameters the URL is known to carry, such as
+  /// `page` in `/orders?page=2`.
+  final List<String> query;
+
   bool get isGraphql => client == 'graphql';
 
   /// What the call reaches, for display: base URL and path, or for GraphQL
@@ -102,6 +107,7 @@ class Operation {
     expression: json['expression'] as String?,
     fields: [...(json['fields'] as List? ?? const []).cast<String>()],
     document: json['document'] as String?,
+    query: [...(json['query'] as List? ?? const []).cast<String>()],
   );
 
   Map<String, Object?> toJson() => {
@@ -116,6 +122,7 @@ class Operation {
     if (expression != null) 'expression': expression,
     if (fields.isNotEmpty) 'fields': fields,
     if (document != null) 'document': document,
+    if (query.isNotEmpty) 'query': query,
   };
 
   @override

@@ -15,6 +15,9 @@ class CallSite {
     required this.column,
     this.client,
     this.ignored = false,
+    this.inClosure = false,
+    this.inLoop = false,
+    this.enclosingClass,
   });
 
   final String callee;
@@ -43,6 +46,18 @@ class CallSite {
   /// Marked with `// api_atlas: ignore` on its line or the line above. Still
   /// used to learn wrappers, never reported.
   final bool ignored;
+
+  /// Inside a closure within [caller], so it runs when the closure does
+  /// rather than when [caller] does.
+  final bool inClosure;
+
+  /// Runs once per element of a collection: inside a `for (x in xs)` loop or
+  /// an iteration callback such as `forEach` or `map`.
+  final bool inLoop;
+
+  /// Id of the class a field initializer making this call belongs to. Only
+  /// set when [caller] is null.
+  final String? enclosingClass;
 }
 
 const urlKey = '#url';
@@ -102,4 +117,54 @@ class FileFacts {
 
   /// Workspace files declaring something this file refers to.
   final references = <String>{};
+
+  /// Classes declared in this file, keyed by id.
+  final classes = <String, ClassFacts>{};
+
+  /// The class each method or constructor of this file belongs to, keyed by
+  /// the member's id.
+  final members = <String, String>{};
+
+  /// Workspace functions and methods used as values here, such as the
+  /// handler in `on<Load>(_onLoad)` or `onPressed: _save`.
+  final tearOffs = <TearOff>[];
+
+  /// Classes of this file that name a Bloc or Cubit type, keyed by the
+  /// Bloc's id: `context.read<OrdersBloc>()`, `BlocBuilder<OrdersBloc, ...>`.
+  final blocMentions = <String, Set<String>>{};
+}
+
+/// What a class is, as far as finding screens goes.
+enum ClassKind {
+  /// A Flutter widget.
+  widget,
+
+  /// A widget's `State`.
+  state,
+
+  /// A Bloc or Cubit.
+  bloc,
+  other,
+}
+
+class ClassFacts {
+  const ClassFacts({required this.name, required this.kind, required this.file, required this.line, this.widget});
+
+  final String name;
+  final ClassKind kind;
+
+  /// For a `State<W>`, the name of `W`.
+  final String? widget;
+
+  /// Absolute path.
+  final String file;
+  final int line;
+}
+
+/// A workspace function or method referred to without being called.
+class TearOff {
+  const TearOff({required this.caller, required this.callee});
+
+  final String caller;
+  final String callee;
 }

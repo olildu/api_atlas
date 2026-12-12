@@ -2,6 +2,7 @@ import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 
 import '../clients/clients.dart';
 import '../clients/retrofit.dart';
@@ -104,6 +105,7 @@ class _Extractor extends RecursiveAstVisitor<void> {
       if (element != null) {
         _recordBuilder(element, body);
         _recordOverrides(element);
+        _recordMember(element);
       }
       visit();
     } finally {
@@ -137,6 +139,65 @@ class _Extractor extends RecursiveAstVisitor<void> {
       if (isWorkspace(overridden)) facts.overrides.putIfAbsent(idOf(overridden), () => {}).add(idOf(element));
       if (clientCallFor(overridden) != null) facts.clientOverrides.add(idOf(element));
     }
+  }
+
+  /// Notes which class [element] belongs to, and what kind of class that is.
+  void _recordMember(ExecutableElement element) {
+    final owner = element.enclosingElement;
+    if (owner is! InterfaceElement) return;
+    final id = _recordClass(owner);
+    if (id != null) facts.members[idOf(element)] = id;
+  }
+
+  String? _recordClass(InterfaceElement element) {
+    final fragment = element.firstFragment;
+    if (fragment.libraryFragment.source.fullName != unit.path) return null;
+    final id = idOf(element);
+    if (facts.classes.containsKey(id)) return id;
+    final kind = classKind(element);
+    facts.classes[id] = ClassFacts(
+      name: element.name ?? '?',
+      kind: kind.kind,
+      widget: kind.widget,
+      file: unit.path,
+      line: unit.lineInfo.getLocation(fragment.nameOffset ?? fragment.offset).lineNumber,
+    );
+    return id;
+  }
+
+  /// `BlocBuilder<OrdersBloc, OrdersState>`, `context.read<OrdersBloc>()` and
+  /// a field of type `OrdersBloc` all tie the class they're in to that Bloc.
+  /// Creating one, or `BlocProvider<OrdersBloc>`, doesn't: an app's root
+  /// widget provides every Bloc but sends none of their events.
+  @override
+  void visitNamedType(NamedType node) {
+    final type = node.element;
+    if (type is InterfaceElement &&
+        !_providesOnly(node) &&
+        classKind(type).kind == ClassKind.bloc &&
+        isWorkspace(type)) {
+      final owner = _enclosingClass(node);
+      if (owner != null && owner != type) {
+        final id = _recordClass(owner);
+        if (id != null) facts.blocMentions.putIfAbsent(idOf(type), () => {}).add(id);
+      }
+    }
+    super.visitNamedType(node);
+  }
+
+  /// `onPressed: _save` and `on<Load>(_onLoad)` pass a method on without
+  /// calling it. Kept apart from [CallSite]s, which the solver reads as calls.
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    final element = node.element;
+    final caller = _executable;
+    if (caller != null &&
+        (element is MethodElement || element is TopLevelFunctionElement) &&
+        !_isInvoked(node) &&
+        isWorkspace(element!)) {
+      facts.tearOffs.add(TearOff(caller: idOf(caller), callee: idOf(element)));
+    }
+    super.visitSimpleIdentifier(node);
   }
 
   @override
@@ -253,6 +314,12 @@ class _Extractor extends RecursiveAstVisitor<void> {
       column: location.columnNumber,
       client: client,
       ignored: _ignoredLines.contains(location.lineNumber),
+      inClosure: _inClosure(node),
+      inLoop: _inLoop(node),
+      enclosingClass: switch (_executable == null ? _enclosingClass(node) : null) {
+        final owner? => _recordClass(owner),
+        null => null,
+      },
     );
     facts.calls.add(site);
   }
@@ -275,6 +342,16 @@ class _Extractor extends RecursiveAstVisitor<void> {
         ? evaluator.evalOrHole(url)
         : evaluator.field(url, client.urlField!) ?? Template.hole(holeName(url), opaque: true);
     sources[urlKey] = (client.urlField == null ? null : _namedSource(url, client.urlField!)) ?? url.toSource();
+    // `dio.get(path, queryParameters: {'page': page})`: the names are kept so
+    // a key or token sent in the URL can be found.
+    final parameters = client.client == 'dio' ? argument('queryParameters') : null;
+    if (parameters != null) {
+      final names = evaluator.queryNames(parameters);
+      if (names.isNotEmpty) {
+        final separator = args[urlKey]!.render().contains('?') ? '&' : '?';
+        args[urlKey] = args[urlKey]! + Template.text('$separator${names.map((n) => '$n=').join('&')}');
+      }
+    }
 
     final method = argument(client.methodParam);
     final methodValue = switch ((method, client.methodField)) {
@@ -302,6 +379,119 @@ class _Extractor extends RecursiveAstVisitor<void> {
         evaluator.eval(receiver);
     if ((client.client == 'dio' || client.isGraphql) && base != null && !base.isOpaque) args[baseKey] = base;
   }
+}
+
+/// Iteration methods whose callback runs once per element.
+const _iterationCallbacks = {
+  'forEach',
+  'map',
+  'expand',
+  'where',
+  'any',
+  'every',
+  'fold',
+  'reduce',
+  'firstWhere',
+  'lastWhere',
+  'singleWhere',
+  'takeWhile',
+  'skipWhile',
+  'removeWhere',
+  'retainWhere',
+  'asyncMap',
+  'asyncExpand',
+  'generate',
+};
+
+/// Whether [node] is in a closure inside the member being visited.
+bool _inClosure(AstNode node) {
+  for (AstNode? n = node.parent; n != null && !_isMemberBoundary(n); n = n.parent) {
+    if (n is FunctionExpression) return true;
+  }
+  return false;
+}
+
+/// Whether [node] runs once per element of a collection: it is in the body
+/// of a `for (x in xs)` loop or collection `for`, or in a callback given to
+/// `forEach`, `map` and the like. Counted `for` loops, `while` and `do` are
+/// left out: they are mostly retries, polling, paging and batching. A plain
+/// closure in between, such as an `onPressed`, stops the search: it runs when
+/// tapped, not per element.
+bool _inLoop(AstNode node) {
+  AstNode child = node;
+  for (AstNode? n = node.parent; n != null && !_isMemberBoundary(n); child = n, n = n.parent) {
+    switch (n) {
+      case ForStatement(forLoopParts: ForEachParts(), :final body) when body == child:
+        return true;
+      case ForElement(forLoopParts: ForEachParts(), :final body) when body == child:
+        return true;
+      case FunctionExpression():
+        return _isIterationCallback(n);
+    }
+  }
+  return false;
+}
+
+bool _isIterationCallback(FunctionExpression closure) {
+  var argument = closure.parent;
+  if (argument is NamedArgument) argument = argument.parent;
+  final call = argument is ArgumentList ? argument.parent : null;
+  return switch (call) {
+    MethodInvocation(:final methodName) => _iterationCallbacks.contains(methodName.name),
+    InstanceCreationExpression(:final constructorName) => _iterationCallbacks.contains(constructorName.name?.name),
+    _ => false,
+  };
+}
+
+/// A member or top-level declaration. A local function is not one: calls in
+/// it are counted as in a closure of the member around it.
+bool _isMemberBoundary(AstNode node) =>
+    node is ClassMember || (node is CompilationUnitMember && node.parent is CompilationUnit);
+
+/// Whether [type] is the class being created, as in `OrdersBloc()`, or a
+/// type argument of a provider, as in `BlocProvider<OrdersBloc>`.
+bool _providesOnly(NamedType type) {
+  if (type.parent is ConstructorName) return true;
+  return switch (type.parent?.parent) {
+    NamedType(:final name) => name.lexeme.endsWith('Provider'),
+    _ => false,
+  };
+}
+
+/// Whether [node] names the function being called, as in `foo()` or `a.foo()`,
+/// rather than passing it on.
+bool _isInvoked(SimpleIdentifier node) => switch (node.parent) {
+  MethodInvocation(:final methodName) => methodName == node,
+  _ => false,
+};
+
+InterfaceElement? _enclosingClass(AstNode node) {
+  for (AstNode? n = node; n != null; n = n.parent) {
+    if (n is ClassDeclaration) return n.declaredFragment?.element;
+    if (n is MixinDeclaration) return n.declaredFragment?.element;
+  }
+  return null;
+}
+
+/// Flutter's framework library, `package:flutter/src/widgets/framework.dart`,
+/// declares `Widget` and `State`; Bloc's declares `BlocBase`.
+({ClassKind kind, String? widget}) classKind(InterfaceElement element) {
+  var kind = ClassKind.other;
+  String? widget;
+  for (final type in [element.thisType, ...element.allSupertypes]) {
+    final library = type.element.library.uri.toString();
+    switch (type.element.name) {
+      case 'Widget' when library.startsWith('package:flutter/'):
+        return (kind: ClassKind.widget, widget: null);
+      case 'State' when library.startsWith('package:flutter/'):
+        kind = ClassKind.state;
+        final argument = type.typeArguments.firstOrNull;
+        if (argument is InterfaceType && argument.element.name != 'StatefulWidget') widget = argument.element.name;
+      case 'BlocBase' when library.startsWith('package:bloc/'):
+        if (kind == ClassKind.other) kind = ClassKind.bloc;
+    }
+  }
+  return (kind: kind, widget: widget);
 }
 
 /// Source of a named argument in an inline creation, such as `document:` in

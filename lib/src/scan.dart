@@ -12,7 +12,9 @@ import 'package:analyzer/src/dart/analysis/file_byte_store.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
+import 'flow/call_graph.dart';
 import 'flow/extractor.dart';
+import 'flow/facts.dart';
 import 'flow/solver.dart';
 import 'flow/template.dart';
 import 'inventory/inventory.dart';
@@ -25,7 +27,11 @@ import 'workspace/workspace.dart';
 ///
 /// Files are resolved in rounds: first those that touch an HTTP client, then
 /// those that call a newly found wrapper or declare something a URL refers to.
-Future<Inventory> scan(Workspace workspace, {void Function(String status)? onProgress}) async {
+///
+/// With [callerDepth], files that call the members sending requests are
+/// resolved too, up to that many calls away, and the result carries a
+/// [CallGraph]. They only add to the graph, never to the operations.
+Future<Inventory> scan(Workspace workspace, {void Function(String status)? onProgress, int callerDepth = 0}) async {
   final stopwatch = Stopwatch()..start();
   final sdk = findSdk(workspace);
   final byteStore = EvictingFileByteStore(_cacheDir(), 512 * 1024 * 1024);
@@ -55,6 +61,8 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
   final index = TokenIndex(files);
   final isWorkspace = _workspaceMatcher(workspace);
   final solver = Solver();
+  String relative(String file) => _displayPath(file, workspace);
+  final graph = callerDepth > 0 ? CallGraph(relative: relative) : null;
 
   final resolved = <String>{};
   var pending = index.seeds();
@@ -71,6 +79,7 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
       if (result is! ResolvedUnitResult) continue;
       final facts = extractFacts(result, isWorkspace: isWorkspace);
       solver.add(facts);
+      graph?.add(facts);
       referenced.addAll(facts.references);
     }
     resolved.addAll(pending);
@@ -83,14 +92,41 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
     };
     pending = {...referenced.where(index.files.contains), ...index.mentioning(names)}.difference(resolved);
   }
+
+  final operations = solver
+      .operations(relative: relative)
+      .where((o) => !_excludedHost(o, workspace.config.excludeHosts))
+      .toList();
+
+  if (graph != null) {
+    // Each round reaches one call further up: resolve the files that name a
+    // member reached so far, or a Bloc whose widgets may send it events.
+    final starts = {for (final operation in operations) ?graph.site(operation.location)?.caller};
+    final looked = <String>{};
+    for (var round = 0; round < callerDepth; round++) {
+      final reached = graph.reachable(starts, depth: callerDepth);
+      final names = {
+        for (final member in reached) ...[
+          shortName(member),
+          if (graph.classOf(member) case ClassFacts(kind: ClassKind.bloc, :final name)) name,
+        ],
+      }.difference(looked);
+      looked.addAll(names);
+      final more = index.mentioning(names).difference(resolved);
+      if (more.isEmpty) break;
+      var done = 0;
+      for (final file in more) {
+        onProgress?.call('Following callers: ${++done} of ${more.length} files');
+        final result = await contexts[file]!.currentSession.getResolvedUnit(file);
+        if (result is ResolvedUnitResult) graph.add(extractFacts(result, isWorkspace: isWorkspace));
+      }
+      resolved.addAll(more);
+    }
+  }
   for (final collection in collections) {
     await collection.dispose();
   }
 
-  final operations = solver
-      .operations(relative: (file) => _displayPath(file, workspace))
-      .where((o) => !_excludedHost(o, workspace.config.excludeHosts))
-      .toList();
   return Inventory(
     root: workspace.root,
     operations: operations,
@@ -101,6 +137,7 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
       wrappers: solver.wrappers.length,
       elapsed: stopwatch.elapsed,
     ),
+    calls: graph,
   );
 }
 

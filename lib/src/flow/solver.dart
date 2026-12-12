@@ -277,7 +277,7 @@ class Solver {
           : '?';
       for (final alternative in request.url.alternatives()) {
         final url = alternative.closed().compact;
-        final (:baseUrl, :path) = _splitUrl(url);
+        final (:baseUrl, :path, :query) = _splitUrl(url);
         // A literal URL is known even when its path is just `/`, and an
         // unknown value followed by a path is only an unknown base URL.
         final opaque = url.isOpaque && baseUrl == null;
@@ -292,6 +292,7 @@ class Solver {
           via: request.via,
           confidence: unresolved ? Confidence.heuristic : Confidence.resolved,
           expression: unresolved ? request.urlSource : null,
+          query: query,
         );
       }
     }
@@ -360,11 +361,11 @@ final _scheme = RegExp(r'[a-z][a-z0-9+.-]*://', caseSensitive: false);
 
 final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: false);
 
-/// Splits `https://api.example.com/users?x=1` into base URL and path, and
-/// drops the query string. A leading hole followed by text, as in
+/// Splits `https://api.example.com/users?x=1` into base URL, path and the
+/// names of the query parameters. A leading hole followed by text, as in
 /// `{baseUrl}/users` or `{baseUrl}users` (the base ends in a slash), is taken
 /// as the base URL. A URL that is only a hole stays as it is.
-({String? baseUrl, String path}) _splitUrl(Template url) {
+({String? baseUrl, String path, List<String> query}) _splitUrl(Template url) {
   String? baseUrl;
   var rest = url.render();
   // A base URL followed by an absolute one: the absolute URL wins, as in Dio.
@@ -380,14 +381,31 @@ final _absolute = RegExp(r'^([a-z][a-z0-9+.-]*://[^/?#]*)(.*)$', caseSensitive: 
     baseUrl = '{$name}';
     rest = rest.substring(name.length + 2);
   } else if (url.parts case [Hole()]) {
-    return (baseUrl: null, path: rest);
+    return (baseUrl: null, path: rest, query: const []);
   }
-  final query = rest.indexOf('?');
-  if (query >= 0) rest = rest.substring(0, query);
+  var query = const <String>[];
+  final queryStart = rest.indexOf('?');
+  if (queryStart >= 0) {
+    query = _queryNames(rest.substring(queryStart + 1));
+    rest = rest.substring(0, queryStart);
+  }
   rest = rest.replaceFirst(RegExp('^//+'), '/');
   if (rest.isNotEmpty && !rest.startsWith('/')) rest = '/$rest';
   if (rest.isEmpty && baseUrl != null) rest = '/';
-  return (baseUrl: baseUrl, path: rest);
+  return (baseUrl: baseUrl, path: rest, query: query);
+}
+
+/// `page` and `q` from `page=2&q={term}#top`. Names only known at runtime
+/// are left out.
+List<String> _queryNames(String query) {
+  final hash = query.indexOf('#');
+  if (hash >= 0) query = query.substring(0, hash);
+  final names = <String>[];
+  for (final pair in query.split('&')) {
+    final name = pair.split('=').first;
+    if (name.isNotEmpty && !name.contains('{') && !names.contains(name)) names.add(name);
+  }
+  return names;
 }
 
 /// Whether any segment of [path] is literal text rather than a placeholder.
