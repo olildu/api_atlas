@@ -4,6 +4,8 @@ Reads a Flutter or Dart app's source and lists every backend call it can make: H
 
 On every pull request it can tell you which backend calls changed, and it can check the app's calls against the backend's OpenAPI spec.
 
+Documentation: https://olildu.github.io/api_atlas/docs/
+
 ```
 $ api_atlas list ~/src/lichess-mobile
 GET     /api/account                     lib/src/model/account/account_repository.dart:34      Aggregator.readJson

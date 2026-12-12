@@ -1,3 +1,7 @@
+## 0.1.2
+
+- Documentation site at https://olildu.github.io/api_atlas/docs/, linked from pub.dev as the homepage and documentation.
+
 ## 0.1.1
 
 - README: install with `dart pub global activate api_atlas`.
