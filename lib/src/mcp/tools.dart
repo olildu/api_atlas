@@ -43,7 +43,9 @@ List<McpTool> atlasTools(ProjectCache projects) => [
         'path': _path,
         'filter': {
           'type': 'string',
-          'description': 'Only calls whose method, URL, operation name or location contains this text (any case).',
+          'description':
+              'Only calls whose method, URL or operation name contains this text (any case). Text with a `/` '
+              'or `.dart` also matches file locations.',
         },
         'kind': {
           'type': 'string',
@@ -59,9 +61,7 @@ List<McpTool> atlasTools(ProjectCache projects) => [
       final kind = optionalString(args, 'kind');
       final ops = [
         for (final op in inventory.operations)
-          if ((kind == null || (kind == 'graphql') == op.isGraphql) &&
-              (filter == null || _line(op).toLowerCase().contains(filter)))
-            op,
+          if ((kind == null || (kind == 'graphql') == op.isGraphql) && (filter == null || _matches(op, filter))) op,
       ];
       if (ops.isEmpty) return 'No calls match.';
       return '${ops.map(_line).join('\n')}\n\n${ops.length} of ${inventory.operations.length} calls.';
@@ -227,6 +227,12 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     },
   ),
 ];
+
+bool _matches(Operation op, String filter) {
+  final call = '${op.method} ${op.target}'.toLowerCase();
+  if (call.contains(filter)) return true;
+  return (filter.contains('/') || filter.contains('.dart')) && '${op.location}'.toLowerCase().contains(filter);
+}
 
 /// One call per line, with everything an agent needs to find it again.
 String _line(Operation op) => [
