@@ -1,0 +1,58 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import '../inventory/inventory.dart';
+import '../scan.dart';
+import '../workspace/loader.dart';
+import '../workspace/workspace.dart';
+
+/// Scanned projects kept in memory, so an agent asking several questions in
+/// a row pays for one scan. A project is scanned again when a Dart file in it
+/// was added, removed or changed since.
+class ProjectCache {
+  ProjectCache({this.scanner = _scanWorkspace});
+
+  final Future<Inventory> Function(Workspace workspace) scanner;
+  final _projects = <String, _Project>{};
+
+  Future<Inventory> inventory(String path) async {
+    final workspace = await loadWorkspace(path);
+    final fingerprint = _fingerprint(workspace);
+    final cached = _projects[workspace.root];
+    if (cached != null && cached.fingerprint == fingerprint) return cached.inventory;
+    final inventory = await scanner(workspace);
+    _projects[workspace.root] = _Project(inventory, fingerprint);
+    return inventory;
+  }
+
+  /// Forgets [path], or every project.
+  void clear([String? path]) => path == null ? _projects.clear() : _projects.remove(p.normalize(p.absolute(path)));
+}
+
+Future<Inventory> _scanWorkspace(Workspace workspace) => scan(workspace);
+
+class _Project {
+  _Project(this.inventory, this.fingerprint);
+
+  final Inventory inventory;
+  final String fingerprint;
+}
+
+/// File count and newest modification time of the Dart files scanned. Cheap
+/// next to a scan: a couple of thousand stat calls.
+String _fingerprint(Workspace workspace) {
+  var count = 0;
+  var newest = 0;
+  for (final root in workspace.analysisRoots) {
+    final dir = Directory(root);
+    if (!dir.existsSync()) continue;
+    for (final entity in dir.listSync(recursive: true, followLinks: false)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      count++;
+      final modified = entity.statSync().modified.millisecondsSinceEpoch;
+      if (modified > newest) newest = modified;
+    }
+  }
+  return '$count:$newest';
+}

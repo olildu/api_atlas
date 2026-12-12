@@ -1,0 +1,58 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:args/command_runner.dart';
+
+import '../mcp/projects.dart';
+import '../mcp/server.dart';
+import '../mcp/tools.dart';
+import 'docs.dart';
+
+class McpCommand extends Command<int> implements Documented {
+  McpCommand({this.extraTools = const []});
+
+  /// More tools, each built on the same project cache.
+  final List<List<McpTool> Function(ProjectCache projects)> extraTools;
+
+  @override
+  String get name => 'mcp';
+
+  @override
+  String get description => 'Answer questions about backend calls for AI agents, as an MCP server on stdio.';
+
+  @override
+  CommandDocs get docs => const CommandDocs(
+    title: 'Serve agents over MCP',
+    plain:
+        'Runs a Model Context Protocol server on stdin and stdout, so an AI coding agent can ask what an app '
+        'calls, where, through which wrappers, and what changed, without scanning the project on every '
+        'question.',
+    why:
+        'Agents with a shell can run the other commands directly. Use this when the agent has no shell, or '
+        'when it asks many questions in a row: the server keeps each project scanned and scans it again only '
+        'when a Dart file changes.',
+    example: 'claude mcp add api_atlas -- api_atlas mcp',
+    exampleOutput: '',
+    exitCodes: {0: 'The client closed the connection.'},
+    guides: [
+      DocGuide('Adding it to a client', [
+        'Claude Code: `claude mcp add api_atlas -- api_atlas mcp`. Cursor, Windsurf and others take a JSON '
+            'entry such as `{"mcpServers": {"api_atlas": {"command": "api_atlas", "args": ["mcp"]}}}`.',
+        'Every tool takes `path`, the project folder, so one server answers for any number of projects. The '
+            'project must be resolved with `pub get`, as for the other commands.',
+      ]),
+      DocGuide('Tools', [
+        '`list_calls` (with `filter` and `kind`), `call_details` for one `file:line`, `hosts`, `check` against '
+            'an OpenAPI spec or GraphQL schema, and `diff` against a git ref.',
+      ]),
+    ],
+  );
+
+  @override
+  Future<int> run() async {
+    final projects = ProjectCache();
+    final server = McpServer([...atlasTools(projects), for (final tools in extraTools) ...tools(projects)]);
+    await server.serve(stdin.transform(utf8.decoder).transform(const LineSplitter()), stdout);
+    return 0;
+  }
+}

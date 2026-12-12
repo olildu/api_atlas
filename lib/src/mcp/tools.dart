@@ -1,0 +1,149 @@
+import 'dart:convert';
+
+import '../check/contract.dart';
+import '../check/graphql_contract.dart';
+import '../check/graphql_report.dart';
+import '../check/graphql_schema.dart';
+import '../check/openapi.dart';
+import '../check/report.dart';
+import '../diff/base_ref.dart';
+import '../diff/diff.dart';
+import '../diff/render.dart';
+import '../inventory/operation.dart';
+import '../out/hosts.dart';
+import 'projects.dart';
+import 'server.dart';
+
+const _path = {
+  'type': 'string',
+  'description': 'Folder of the Flutter or Dart project (or any folder inside it). It must be resolved with pub get.',
+};
+
+/// The tools `api_atlas mcp` offers. Each reuses the scan of its project
+/// while no Dart file changes.
+List<McpTool> atlasTools(ProjectCache projects) => [
+  McpTool(
+    name: 'list_calls',
+    description:
+        'List the backend calls (REST and GraphQL) the app makes: method or operation type, URL or operation '
+        'name, file:line, and the wrapper it goes through. Filter to narrow it down.',
+    inputSchema: _schema(
+      {
+        'path': _path,
+        'filter': {
+          'type': 'string',
+          'description': 'Only calls whose method, URL, operation name or location contains this text (any case).',
+        },
+        'kind': {
+          'type': 'string',
+          'enum': ['rest', 'graphql'],
+          'description': 'Only REST or only GraphQL calls.',
+        },
+      },
+      required: ['path'],
+    ),
+    call: (args) async {
+      final inventory = await projects.inventory(requireString(args, 'path'));
+      final filter = optionalString(args, 'filter')?.toLowerCase();
+      final kind = optionalString(args, 'kind');
+      final ops = [
+        for (final op in inventory.operations)
+          if ((kind == null || (kind == 'graphql') == op.isGraphql) &&
+              (filter == null || _line(op).toLowerCase().contains(filter)))
+            op,
+      ];
+      if (ops.isEmpty) return 'No calls match.';
+      return '${ops.map(_line).join('\n')}\n\n${ops.length} of ${inventory.operations.length} calls.';
+    },
+  ),
+  McpTool(
+    name: 'call_details',
+    description:
+        'Everything known about the calls sent from one place: full wrapper chain, enclosing member, '
+        'confidence, the code that builds an unresolved URL, and a GraphQL document and fields.',
+    inputSchema: _schema(
+      {
+        'path': _path,
+        'location': {'type': 'string', 'description': 'file:line as list_calls prints it, e.g. lib/api/users.dart:12.'},
+      },
+      required: ['path', 'location'],
+    ),
+    call: (args) async {
+      final inventory = await projects.inventory(requireString(args, 'path'));
+      final location = requireString(args, 'location');
+      final ops = [
+        for (final op in inventory.operations)
+          if ('${op.location}' == location || '${op.location}'.endsWith('/$location')) op,
+      ];
+      if (ops.isEmpty) return 'No call at $location. Use list_calls to find locations.';
+      return const JsonEncoder.withIndent('  ').convert([for (final op in ops) op.toJson()]);
+    },
+  ),
+  McpTool(
+    name: 'hosts',
+    description: 'Every host the app calls, busiest first, with call counts and methods.',
+    inputSchema: _schema({'path': _path}, required: ['path']),
+    call: (args) async => renderHosts(await projects.inventory(requireString(args, 'path'))),
+  ),
+  McpTool(
+    name: 'check',
+    description:
+        "Check the app's calls against the backend: an OpenAPI 3 / Swagger 2 spec, a GraphQL schema (SDL or "
+        'introspection JSON), or both. Reports calls and fields the backend does not serve.',
+    inputSchema: _schema(
+      {
+        'path': _path,
+        'openapi': {'type': 'string', 'description': 'Path to the OpenAPI or Swagger file.'},
+        'graphql_schema': {'type': 'string', 'description': 'Path to the GraphQL schema file.'},
+      },
+      required: ['path'],
+    ),
+    call: (args) async {
+      final specPath = optionalString(args, 'openapi');
+      final schemaPath = optionalString(args, 'graphql_schema');
+      if (specPath == null && schemaPath == null) {
+        throw ToolArgumentException('Give `openapi`, `graphql_schema`, or both.');
+      }
+      final inventory = await projects.inventory(requireString(args, 'path'));
+      return [
+        if (specPath != null) renderCheckText(checkContract(inventory, await OpenApiSpec.load(specPath))),
+        if (schemaPath != null) renderGraphqlText(checkGraphql(inventory, await GraphqlSchema.load(schemaPath))),
+      ].join('\n');
+    },
+  ),
+  McpTool(
+    name: 'diff',
+    description:
+        'The backend calls added, changed or removed since a git ref (branch, tag or commit), including '
+        'GraphQL fields added or removed. Scans the ref in a temporary worktree.',
+    inputSchema: _schema(
+      {
+        'path': _path,
+        'base_ref': {'type': 'string', 'description': 'What to compare with, e.g. origin/main or v1.4.0.'},
+      },
+      required: ['path', 'base_ref'],
+    ),
+    call: (args) async {
+      final path = requireString(args, 'path');
+      final base = await scanAtRef(path, requireString(args, 'base_ref'));
+      return renderDiffText(InventoryDiff.between(base, await projects.inventory(path)));
+    },
+  ),
+];
+
+/// One call per line, with everything an agent needs to find it again.
+String _line(Operation op) => [
+  op.method,
+  op.path.isEmpty ? '(URL known only at runtime)' : op.target,
+  '${op.location}',
+  if (op.via.isNotEmpty) 'via ${op.via.first}',
+  if (op.isGraphql && op.baseUrl != null) 'at ${op.baseUrl}',
+  if (op.confidence == Confidence.heuristic) '(unresolved)',
+].join('  ');
+
+Map<String, Object?> _schema(Map<String, Object?> properties, {required List<String> required}) => {
+  'type': 'object',
+  'properties': properties,
+  'required': required,
+  'additionalProperties': false,
+};
