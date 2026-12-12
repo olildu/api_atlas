@@ -1,6 +1,8 @@
 ## Unreleased
 
 - GraphQL: calls through `package:graphql`'s `GraphQLClient` (`query`, `watchQuery`, `mutate`, `watchMutation`, `subscribe`) are listed as `QUERY`, `MUTATION` or `SUBSCRIPTION` rows named after the operation, with its top-level fields in `--json`. Documents are followed through `gql()`, options objects held in local variables, constants, switches and wrappers. The endpoint comes from `HttpLink` when it's visible. `--hosts` groups operations without one as `(graphql)`; `check --openapi` skips them.
+- Request objects: when a request's whole URL or GraphQL document is a constructor argument stored in a field (`QueuedRequest(document: ...)` sent later by a queue), the call is reported where each object is built. Objects rebuilt from storage or JSON are left out, and when no build site gives a known value the place that sends them is reported as before.
+- A base URL a constructor stores in a field (`Service(this.baseUrl)`) no longer turns the methods using it into wrappers: their calls are reported where they're sent, with `{baseUrl}` as the base.
 - Packages named in `include_packages` that come from the pub cache are now resolved with the app's package config. Before, their imports didn't resolve and most of their calls were missed.
 
 ## 0.1.3

@@ -8,6 +8,8 @@
     {"method": "QUERY", "path": "ping", "baseUrl": "https://api.example.com/graphql", "file": "lib/direct.dart", "line": 6, "confidence": "resolved"},
     {"method": "SUBSCRIPTION", "path": "onMessage", "baseUrl": "https://api.example.com/graphql", "file": "lib/direct.dart", "line": 9, "confidence": "resolved"},
     {"method": "QUERY", "file": "lib/direct.dart", "line": 11, "confidence": "heuristic"},
-    {"method": "QUERY", "file": "lib/direct.dart", "line": 14, "confidence": "heuristic"}
+    {"method": "QUERY", "file": "lib/direct.dart", "line": 14, "confidence": "heuristic"},
+    {"method": "MUTATION", "path": "like", "file": "lib/request_queue.dart", "line": 29, "confidence": "resolved", "via": ["QueuedRequest.mutation", "QueuedRequest", "RequestSender.send", "GraphQLMixin.mutation"]},
+    {"method": "MUTATION", "path": "unlike", "file": "lib/request_queue.dart", "line": 32, "confidence": "resolved"}
   ]
 }

@@ -8,6 +8,6 @@
     {"method": "GET", "path": "/", "baseUrl": "https://ip.example.com", "file": "lib/services.dart", "line": 46, "confidence": "resolved"},
     {"method": "GET", "path": "{imageUrl}", "file": "lib/services.dart", "line": 49, "confidence": "heuristic"},
     {"method": "POST", "path": "/api/tokens", "baseUrl": "{_base}", "file": "lib/services.dart", "line": 56, "confidence": "resolved", "via": ["TokenService._send"]},
-    {"method": "POST", "path": "/api/devices", "baseUrl": "{baseUrl}", "file": "lib/services.dart", "line": 66, "confidence": "resolved", "via": ["DeviceService.register"]}
+    {"method": "POST", "path": "/api/devices", "baseUrl": "{baseUrl}", "file": "lib/services.dart", "line": 29, "confidence": "resolved"}
   ]
 }

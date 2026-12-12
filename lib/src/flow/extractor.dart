@@ -165,6 +165,22 @@ class _Extractor extends RecursiveAstVisitor<void> {
     super.visitConstructorFieldInitializer(node);
   }
 
+  /// `Request({required this.url})`: the field holds the constructor's
+  /// parameter, as with an initializer list.
+  @override
+  void visitFieldFormalParameter(FieldFormalParameter node) {
+    final parameter = node.declaredFragment?.element;
+    if (_executable is ConstructorElement && parameter is FieldFormalParameterElement) {
+      if (parameter.field case final field?) {
+        final value = Template([Param(idOf(parameter), parameter.name ?? 'p')]);
+        final id = idOf(field);
+        final existing = facts.variables[id];
+        facts.variables[id] = existing == null ? value : Template.oneOf([existing, value]);
+      }
+    }
+    super.visitFieldFormalParameter(node);
+  }
+
   /// `dio.options.baseUrl = ...` on a field or top-level variable sets the base
   /// URL its calls use.
   @override

@@ -39,13 +39,31 @@ class Solver {
         if (caller == null || wrappers.containsKey(caller)) continue;
         final request = _request(site);
         if (request == null) continue;
-        if (request.url.startsWithParam || (request.method?.hasParam ?? false)) {
+        // A request object: the whole URL or document is what its
+        // constructor was given, so the constructor is the wrapper.
+        if (_requestObject(request.url, caller) case final constructor?) {
+          if (!wrappers.containsKey(constructor)) {
+            wrappers[constructor] = Wrapper(
+              url: request.url,
+              method: request.method,
+              client: request.client,
+              via: [?site.callerName, ...request.via],
+              endpoint: request.endpoint,
+              requestObject: constructor,
+            );
+            changed = true;
+          }
+          continue;
+        }
+        final url = _ownParamsOnly(request.url, caller);
+        if (url.startsWithParam || (request.method?.hasParam ?? false)) {
           wrappers[caller] = Wrapper(
-            url: request.url,
+            url: url,
             method: request.method,
             client: request.client,
             via: request.via,
             endpoint: request.endpoint,
+            requestObject: request.requestObject,
           );
           changed = true;
         }
@@ -65,6 +83,18 @@ class Solver {
     bool reachedFromCallers(String wrapper) => called.contains(wrapper) || _clientOverrides.contains(wrapper);
 
     final byKey = <String, Operation>{};
+    void add(Operation operation) {
+      // `{url}` and `https://host/{url}` from the same site are one call.
+      final key = '${operation.method} ${operation.path.replaceFirst(RegExp('^/'), '')} ${operation.location}';
+      final existing = byKey[key];
+      if (existing == null || _moreSpecific(operation, existing)) byKey[key] = operation;
+    }
+
+    // Request objects are reported where they're built, when that gives a
+    // known URL; objects rebuilt from storage or JSON don't. Otherwise the
+    // place that sends them is all we have.
+    final resolvedObjects = <String>{};
+    final sentObjects = <(String, Operation)>[];
     for (final site in _calls) {
       if (site.ignored) continue;
       final request = _request(site);
@@ -73,12 +103,21 @@ class Solver {
       if (caller != null && wrappers.containsKey(caller) && _isInternal(request) && reachedFromCallers(caller)) {
         continue;
       }
+      final sentObject = _requestObject(request.url, caller);
       for (final operation in _operations(site, request, relative(site.file))) {
-        // `{url}` and `https://host/{url}` from the same site are one call.
-        final key = '${operation.method} ${operation.path.replaceFirst(RegExp('^/'), '')} ${operation.location}';
-        final existing = byKey[key];
-        if (existing == null || _moreSpecific(operation, existing)) byKey[key] = operation;
+        if (sentObject != null) {
+          sentObjects.add((sentObject, operation));
+        } else if (request.requestObject case final object?) {
+          if (operation.confidence == Confidence.heuristic) continue;
+          resolvedObjects.add(object);
+          add(operation);
+        } else {
+          add(operation);
+        }
       }
+    }
+    for (final (object, operation) in sentObjects) {
+      if (!resolvedObjects.contains(object)) add(operation);
     }
     return byKey.values.toList()..sort(_byPathThenMethod);
   }
@@ -89,6 +128,26 @@ class Solver {
     if (b.baseUrl == null) return a.baseUrl != null;
     return a.baseUrl != null && a.baseUrl!.startsWith('https:') && !b.baseUrl!.startsWith('https:');
   }
+
+  /// The constructor whose parameter is the whole of [url], when that isn't
+  /// [caller]: a field set by `Request(this.url)` and sent later.
+  String? _requestObject(Template url, String? caller) {
+    for (final alternative in url.alternatives()) {
+      if (alternative.compact.parts case [Param(:final id)]) {
+        final owner = _ownerOf(id);
+        if (owner != caller) return owner;
+      }
+    }
+    return null;
+  }
+
+  /// [url] with parameters of other functions, such as a base URL a
+  /// constructor stored in a field, turned into runtime values. Only the
+  /// caller's own parameters can make it a wrapper.
+  Template _ownParamsOnly(Template url, String? caller) =>
+      url.map((part) => part is Param && _ownerOf(part.id) != caller ? Template.hole(part.name) : null);
+
+  String _ownerOf(String parameterId) => parameterId.substring(0, parameterId.lastIndexOf('('));
 
   bool _isInternal(_Request r) => r.url.startsWithParam || (r.method?.hasParam ?? false);
 
@@ -132,6 +191,7 @@ class Solver {
       via: [site.calleeName, ...wrapper.via],
       urlSource: _sourceOfParam(site, wrapper.url),
       endpoint: wrapper.endpoint?.substitute(env),
+      requestObject: wrapper.requestObject,
     );
   }
 
@@ -259,6 +319,7 @@ class _Request {
     required this.via,
     this.urlSource,
     this.endpoint,
+    this.requestObject,
   });
 
   final Template url;
@@ -269,6 +330,8 @@ class _Request {
 
   /// The GraphQL endpoint, when known.
   final Template? endpoint;
+
+  final String? requestObject;
 }
 
 bool _isAbsolute(Template url) => url.parts.firstOrNull is Text && _absolute.hasMatch((url.parts.first as Text).value);

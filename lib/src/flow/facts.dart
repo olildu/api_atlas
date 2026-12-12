@@ -52,13 +52,23 @@ const baseKey = '#base';
 /// A function that sends whatever URL its caller gives it, directly or
 /// through other wrappers.
 class Wrapper {
-  const Wrapper({required this.url, required this.method, required this.client, required this.via, this.endpoint});
+  const Wrapper({
+    required this.url,
+    required this.method,
+    required this.client,
+    required this.via,
+    this.endpoint,
+    this.requestObject,
+  });
 
   /// In terms of the wrapper's own parameters. For GraphQL, the document.
   final Template url;
 
   /// The GraphQL endpoint, when the wrapper's client names one.
   final Template? endpoint;
+
+  /// Id of the request object's constructor the call goes through, if any.
+  final String? requestObject;
 
   final Template? method;
   final String client;
