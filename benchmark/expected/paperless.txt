@@ -1,0 +1,131 @@
+# Ground truth: backend HTTP request sites in astubenbord/paperless-mobile (commit b95e2e1), lib/ only.
+# Format: METHOD /path/template  lib/file.dart:LINE  [# note]
+# Every request goes through one Dio instance built in SessionManagerImpl (BaseOptions without a
+# baseUrl; options.baseUrl is set at runtime to the user's server, so all paths are relative).
+# Interceptors: ApiVersionHeader, DioUnauthorized, DioHttpError, DioOffline, RetryOnConnectionChange,
+# PersistentLogging (+ LanguageHeader from main.dart, ServerReachabilityError for the reachability check).
+# Wrappers (not operations): getSingleResult/getCollection (api/utils/request_utils.dart).
+# URL builders inlined: PaperlessDocumentsApiImpl.getPreviewUrl.
+
+# lib/api/modules/authentication_api.dart
+POST /api/token/  lib/api/modules/authentication_api.dart:26
+HEAD /api/profile/  lib/api/modules/authentication_api.dart:39
+HEAD /api/profile/  lib/api/modules/authentication_api.dart:72
+
+# lib/api/modules/base_crud_api_impl_mixin.dart
+# BaseCrudApiImplMixin builds every URL from the abstract getter `path`, overridden by the seven
+# classes that mix it in (label_apis.dart, custom_fields_api.dart, paperless_saved_views_api.dart,
+# paperless_user_api.dart). Each mixin site can send each implementor's path, so each is listed.
+POST /api/tags/  lib/api/modules/base_crud_api_impl_mixin.dart:30  # path getter override
+POST /api/storage_paths/  lib/api/modules/base_crud_api_impl_mixin.dart:30  # path getter override
+POST /api/document_types/  lib/api/modules/base_crud_api_impl_mixin.dart:30  # path getter override
+POST /api/correspondents/  lib/api/modules/base_crud_api_impl_mixin.dart:30  # path getter override
+POST /api/custom_fields/  lib/api/modules/base_crud_api_impl_mixin.dart:30  # path getter override
+POST /api/saved_views/  lib/api/modules/base_crud_api_impl_mixin.dart:30  # path getter override
+POST /api/users/  lib/api/modules/base_crud_api_impl_mixin.dart:30  # path getter override
+DELETE /api/tags/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:44  # path getter override
+DELETE /api/storage_paths/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:44  # path getter override
+DELETE /api/document_types/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:44  # path getter override
+DELETE /api/correspondents/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:44  # path getter override
+DELETE /api/custom_fields/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:44  # path getter override
+DELETE /api/saved_views/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:44  # path getter override
+DELETE /api/users/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:44  # path getter override
+GET /api/tags/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:56  # getSingleResult; path getter override
+GET /api/storage_paths/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:56  # getSingleResult; path getter override
+GET /api/document_types/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:56  # getSingleResult; path getter override
+GET /api/correspondents/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:56  # getSingleResult; path getter override
+GET /api/custom_fields/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:56  # getSingleResult; path getter override
+GET /api/saved_views/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:56  # getSingleResult; path getter override
+GET /api/users/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:56  # getSingleResult; path getter override
+GET /api/tags/  lib/api/modules/base_crud_api_impl_mixin.dart:67  # getCollection; path getter override
+GET /api/storage_paths/  lib/api/modules/base_crud_api_impl_mixin.dart:67  # getCollection; path getter override
+GET /api/document_types/  lib/api/modules/base_crud_api_impl_mixin.dart:67  # getCollection; path getter override
+GET /api/correspondents/  lib/api/modules/base_crud_api_impl_mixin.dart:67  # getCollection; path getter override
+GET /api/custom_fields/  lib/api/modules/base_crud_api_impl_mixin.dart:67  # getCollection; path getter override
+GET /api/saved_views/  lib/api/modules/base_crud_api_impl_mixin.dart:67  # getCollection; path getter override
+GET /api/users/  lib/api/modules/base_crud_api_impl_mixin.dart:67  # getCollection; path getter override
+PATCH /api/tags/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:81  # path getter override
+PATCH /api/storage_paths/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:81  # path getter override
+PATCH /api/document_types/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:81  # path getter override
+PATCH /api/correspondents/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:81  # path getter override
+PATCH /api/custom_fields/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:81  # path getter override
+PATCH /api/saved_views/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:81  # path getter override
+PATCH /api/users/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:81  # path getter override
+PUT /api/tags/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:95  # path getter override
+PUT /api/storage_paths/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:95  # path getter override
+PUT /api/document_types/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:95  # path getter override
+PUT /api/correspondents/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:95  # path getter override
+PUT /api/custom_fields/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:95  # path getter override
+PUT /api/saved_views/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:95  # path getter override
+PUT /api/users/{id}/  lib/api/modules/base_crud_api_impl_mixin.dart:95  # path getter override
+
+# lib/api/modules/paperless_documents_api.dart
+POST /api/documents/post_document/  lib/api/modules/paperless_documents_api.dart:105
+PUT /api/documents/{id}/  lib/api/modules/paperless_documents_api.dart:124
+PATCH /api/documents/{id}/  lib/api/modules/paperless_documents_api.dart:140
+GET /api/documents/  lib/api/modules/paperless_documents_api.dart:156
+DELETE /api/documents/{id}/  lib/api/modules/paperless_documents_api.dart:182
+GET /api/documents/{documentId}/preview/  lib/api/modules/paperless_documents_api.dart:205  # getPreviewUrl(documentId)
+GET /api/documents/next_asn/  lib/api/modules/paperless_documents_api.dart:220
+POST /api/documents/bulk_edit/  lib/api/modules/paperless_documents_api.dart:234
+GET /api/documents/{id}/download/  lib/api/modules/paperless_documents_api.dart:246
+GET /api/documents/{id}/download/  lib/api/modules/paperless_documents_api.dart:265  # Dio.download
+GET /api/documents/{id}/metadata/  lib/api/modules/paperless_documents_api.dart:280
+GET /api/documents/{id}/  lib/api/modules/paperless_documents_api.dart:297
+DELETE /api/documents/{documentId}/notes/  lib/api/modules/paperless_documents_api.dart:317
+POST /api/documents/{documentId}/notes/  lib/api/modules/paperless_documents_api.dart:332
+POST /api/documents/bulk_download/  lib/api/modules/paperless_documents_api.dart:347
+POST /api/documents/bulk_edit/  lib/api/modules/paperless_documents_api.dart:364
+GET /api/documents/{documentId}/suggestions/  lib/api/modules/paperless_documents_api.dart:379
+GET /api/documents/{id}/logs/  lib/api/modules/paperless_documents_api.dart:395
+GET /api/documents/{id}/notes/  lib/api/modules/paperless_documents_api.dart:411
+POST /api/documents/selection_data/  lib/api/modules/paperless_documents_api.dart:424
+GET /api/documents/{documentId}/share_links/  lib/api/modules/paperless_documents_api.dart:437
+
+# lib/api/modules/paperless_search_api.dart
+GET /api/search/autocomplete/  lib/api/modules/paperless_search_api.dart:16
+GET /api/search/  lib/api/modules/paperless_search_api.dart:26
+
+# lib/api/modules/paperless_server_stats_api.dart
+GET /api/remote_version/  lib/api/modules/paperless_server_stats_api.dart:27
+GET /api/statistics/  lib/api/modules/paperless_server_stats_api.dart:65  # getSingleResult
+
+# lib/api/modules/paperless_tasks_api.dart
+GET /api/tasks/{id}  lib/api/modules/paperless_tasks_api.dart:22  # getSingleResult (no trailing slash in source)
+GET /api/tasks/  lib/api/modules/paperless_tasks_api.dart:34  # getCollection
+POST /api/acknowledge_tasks/  lib/api/modules/paperless_tasks_api.dart:67
+
+# lib/api/modules/paperless_user_api.dart
+GET /api/ui_settings/  lib/api/modules/paperless_user_api.dart:52
+POST /api/users/{id}/deactivate_totp/  lib/api/modules/paperless_user_api.dart:72
+GET /api/profile/  lib/api/modules/paperless_user_api.dart:86
+GET /api/ui_settings/  lib/api/modules/paperless_user_api.dart:98
+
+# lib/core/security/session_manager_impl.dart
+HEAD /api/profile/  lib/core/security/session_manager_impl.dart:123
+
+# lib/core/service/connectivity_status_service.dart
+HEAD /api/  lib/core/service/connectivity_status_service.dart:106  # throwaway SessionManagerImpl whose baseUrl is the address being checked
+
+# lib/core/service/dio_file_service.dart
+GET ?  lib/core/service/dio_file_service.dart:17  # unresolved: flutter_cache_manager FileService.get, called by the library; URLs are document thumbnails (getThumbnailUrl -> /api/documents/{id}/thumb/) shown by CachedNetworkImage
+
+# Excluded sites
+# lib/api/utils/request_utils.dart:13,32  client.get(url)  — inside getSingleResult/getCollection wrappers (labelled at callers)
+# lib/core/interceptor/retry_on_connection_change_interceptor.dart:46  dio.request(requestOptions.path)  — interceptor retry of a request already labelled at its origin
+# lib/core/security/session_manager_impl.dart:45  HttpClient()  — adapter factory, no request
+# lib/api/modules/paperless_documents_api.dart:194  getThumbnailUrl  — URL builder; fetched by CachedNetworkImage through DioFileService (GET ? there)
+# lib/features/documents/view/widgets/document_preview.dart:72  getThumbnailUrl(...)  — imageUrl for CachedNetworkImage
+# lib/features/document_search/view/document_search_bar.dart:97  getThumbnailUrl(...)  — thumbnail URL for a widget
+# lib/core/extensions/document_extensions.dart:20  getThumbnailUrl(...)  — thumbnail URL getter
+# lib/core/repository/document_repository.dart:311,325  _api.getPreviewUrl/getThumbnailUrl  — URL builder pass-through
+# lib/api/modules/authentication_api.dart:66  '${client.options.baseUrl}/oauth/callback/'  — OAuth callback string, no request
+# lib/core/service/connectivity_status_service.dart:60  Uri.parse(serverAddress)  — address validation
+# lib/features/logging/utils/redaction_utils.dart:9  Uri.parse(serverUrl)  — log redaction
+# lib/core/repository/user_repository.dart:11  Uri(queryParameters:)  — cache key string
+# lib/core/service/github_issue_service.dart:16,29  launchUrl(GitHub issue)  — browser
+# lib/features/error_widget/error_fallback_card.dart:72,83  launchUrlString(GitHub issue)  — browser
+# lib/features/settings/view/settings_page.dart:115  launchUrlString(GitHub release page)  — browser
+# lib/features/app_drawer/view/app_drawer.dart:158,177,312  launchUrlString(GitHub)  — browser
+# lib/features/document_details/view/widgets/document_notes_widget.dart:158  launchUrlString(url)  — browser (links in notes)
+# lib/features/document_details/view/widgets/custom_fields/url_field_value.dart:21  launchUrlString(url)  — browser
