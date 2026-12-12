@@ -94,7 +94,10 @@ class _Extractor extends RecursiveAstVisitor<void> {
     _executable = element;
     evaluator.scope = element;
     try {
-      if (element != null) _recordBuilder(element, body);
+      if (element != null) {
+        _recordBuilder(element, body);
+        _recordOverrides(element);
+      }
       visit();
     } finally {
       _executable = outer;
@@ -116,10 +119,24 @@ class _Extractor extends RecursiveAstVisitor<void> {
     facts.builders[idOf(element)] = Template.oneOf(options);
   }
 
+  void _recordOverrides(Element element) {
+    final name = element.name;
+    final owner = element.enclosingElement;
+    if (name == null || owner is! InterfaceElement) return;
+    final getter = element is PropertyAccessorElement || element is FieldElement;
+    for (final supertype in owner.allSupertypes) {
+      final overridden = getter ? supertype.getGetter(name) : supertype.getMethod(name);
+      if (overridden == null) continue;
+      if (isWorkspace(overridden)) facts.overrides.putIfAbsent(idOf(overridden), () => {}).add(idOf(element));
+      if (clientCallFor(overridden) != null) facts.clientOverrides.add(idOf(element));
+    }
+  }
+
   @override
   void visitVariableDeclaration(VariableDeclaration node) {
     final element = node.declaredFragment?.element;
     final initializer = node.initializer;
+    if (element is FieldElement && !element.isStatic) _recordOverrides(element);
     if (element is PropertyInducingElement && initializer != null && _executable == null) {
       final value = evaluator.eval(initializer);
       if (value != null && !value.isOpaque) facts.variables[idOf(element)] = value;

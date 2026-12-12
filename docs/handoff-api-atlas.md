@@ -300,7 +300,7 @@ What changed from the plan, and why:
 | 0 | Re-run competition search; pick name and licence | Decisions recorded here |
 | 0.5 | ✅ Done 2026-12-12: agent benchmark and wrapper-following prototype | Results above |
 | 1 | ✅ Done 2026-12-12: workspace loading, pre-filter, rounds-based resolution, inventory model, `list` | Compass 9/9; Lichess 97.1% recall, 97.8% precision; 0.75 GB warm (2.1 GB on the first, cold run). See "Milestone 1 results" |
-| 2 | All v0.1 clients (http, Dio including `Options(method:)`, dart:io, Retrofit annotations) and the known weak spots | Corpus REST recall at least 97% and precision at least 98% |
+| 2 | ✅ Done 2026-12-12: Dio options and base URLs, Retrofit, constant collections, overridden members | Corpus of 4 apps: 273/273 recall, 99.3% precision (see README) |
 | 3 | `diff` with git worktrees and the summary cache, plus markdown PR output | A real Lichess PR that touched an endpoint produces the right comment |
 | 4 | `check --openapi` | Fixture backend spec: unknown, unused and mismatched operations all reported |
 | 5 | GitHub Action and CI exit codes | The action comments on a test PR in a sample repo |

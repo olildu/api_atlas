@@ -22,7 +22,17 @@ git -C samples checkout 6e54d90
 `samples/compass_app/app/pubspec.yaml` remove `resolution: workspace` and the `analysis_defaults`
 path dependency, then run `flutter pub get` in that folder.
 
-Both need a Flutter SDK new enough for their `environment` constraints. The scanner itself only
+Superkauf (Retrofit `@RestApi` interfaces, generated `*.g.dart` committed, so no build_runner):
+
+```sh
+git clone https://github.com/Padi142/superkauf superkauf
+git -C superkauf checkout aa093c0
+(cd superkauf && flutter pub get)   # resolved with Flutter 3.50.2 / Dart 3.14
+```
+
+`flutter pub get` also rewrites `analysis_options.yaml` (adds build/platform excludes); leave it.
+
+All need a Flutter SDK new enough for their `environment` constraints. The scanner itself only
 reads `.dart_tool/package_config.json`.
 
 ## Running
@@ -30,6 +40,7 @@ reads `.dart_tool/package_config.json`.
 ```sh
 dart run benchmark/recall.dart benchmark/corpus/samples/compass_app/app benchmark/expected/compass.txt
 dart run benchmark/recall.dart benchmark/corpus/lichess benchmark/expected/lichess.txt
+dart run benchmark/recall.dart benchmark/corpus/superkauf benchmark/expected/superkauf.txt
 ```
 
 It prints recall, precision, unresolved operations, wall time and peak RSS, then every miss and

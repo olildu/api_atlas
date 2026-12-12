@@ -1,0 +1,95 @@
+# Ground truth: backend HTTP request sites in Padi142/superkauf (commit aa093c0), lib/ only.
+# Format: METHOD /path/template  lib/file.dart:LINE  [# note]
+# REST goes through ten package:retrofit @RestApi() interfaces in lib/generic/api/*_api.dart (42 methods,
+# generated *.g.dart committed). None sets a baseUrl; all share one Dio registered in main.dart (dio0) with
+# BaseOptions(baseUrl: dotenv API_URL), so every path is relative. Interceptors: PrettyDioLogger only.
+# Operations are labelled at the call sites of the interface methods (all in the *_repository.dart classes,
+# reached through GetIt). Annotation query strings ('/feed?country={country}') are dropped from the path.
+# Auth token is a per-method @Header, not an interceptor. R2UploadService uses the same Dio directly.
+
+# lib/generic/comments/data/comments_reository.dart
+DELETE /comment  lib/generic/comments/data/comments_reository.dart:17  # CommentApi.deleteComment
+POST /comment  lib/generic/comments/data/comments_reository.dart:28  # CommentApi.createComment
+POST /comment/like  lib/generic/comments/data/comments_reository.dart:39  # CommentApi.likeComment
+GET /post/{id}/comments  lib/generic/comments/data/comments_reository.dart:50  # CommentApi.getCommentsForPost
+
+# lib/generic/countries/data/countries_repository.dart
+GET /countries  lib/generic/countries/data/countries_repository.dart:13  # CountriesApi.getCountries
+
+# lib/generic/label/repository/label_repository.dart
+GET /labels  lib/generic/label/repository/label_repository.dart:15  # LabelApi.getLabels (?query=&limit=&page=)
+POST /labels  lib/generic/label/repository/label_repository.dart:32  # LabelApi.createLabel
+
+# lib/generic/notifications/data/notification_repository.dart
+GET /notifications/{userId}  lib/generic/notifications/data/notification_repository.dart:14  # NotificationApi.getNotifications (?page=&limit=)
+GET /notifications/{userId}/check  lib/generic/notifications/data/notification_repository.dart:25  # NotificationApi.checkNotifications
+
+# lib/generic/post/data/post_repository.dart
+POST /feed  lib/generic/post/data/post_repository.dart:27  # PostApi.getFeed (?country=)
+POST /feed/{id}  lib/generic/post/data/post_repository.dart:38  # PostApi.getPersonalFeed (?country=)
+GET /user/posts/{id}  lib/generic/post/data/post_repository.dart:49  # PostApi.getPostsByUser (?offset=&per_page=)
+GET /post/{id}  lib/generic/post/data/post_repository.dart:60  # PostApi.getPostById (?userId=)
+POST /post  lib/generic/post/data/post_repository.dart:71  # PostApi.createPost
+DELETE /post  lib/generic/post/data/post_repository.dart:82  # PostApi.deletePost
+PUT /post/image  lib/generic/post/data/post_repository.dart:93  # PostApi.updatePostImage
+PUT /post  lib/generic/post/data/post_repository.dart:104  # PostApi.updatePostContent (?field=description)
+PUT /post  lib/generic/post/data/post_repository.dart:115  # PostApi.updatePostContent (?field=valid_until)
+POST /post/{id}/add_reaction  lib/generic/post/data/post_repository.dart:126  # PostApi.addReaction
+POST /post/{id}/remove_reaction  lib/generic/post/data/post_repository.dart:137  # PostApi.removeReaction
+GET /feed/top  lib/generic/post/data/post_repository.dart:148  # PostApi.getTopPosts (?offset=&per_page=&userId=&timeRange=&country=&store=)
+
+# lib/generic/report/data/report_repository.dart
+POST /report  lib/generic/report/data/report_repository.dart:14  # ReportApi.createReport
+
+# lib/generic/saved_posts/data/saved_posts_repository.dart
+GET /saved_posts/{id}  lib/generic/saved_posts/data/saved_posts_repository.dart:20  # SavedPostsApi.getUserSavedPosts (?per_page=&offset=)
+POST /saved_posts  lib/generic/saved_posts/data/saved_posts_repository.dart:37  # SavedPostsApi.createSavedPost
+DELETE /saved_posts  lib/generic/saved_posts/data/saved_posts_repository.dart:48  # SavedPostsApi.deleteSavedPost
+PUT /saved_posts  lib/generic/saved_posts/data/saved_posts_repository.dart:59  # SavedPostsApi.updateSavedPost
+
+# lib/generic/shopping_list/data/shopping_list_repository.dart
+GET /shopping_lists/users/{userId}  lib/generic/shopping_list/data/shopping_list_repository.dart:21  # ShoppingListApi.getUserLists
+GET /shopping_lists/{listId}  lib/generic/shopping_list/data/shopping_list_repository.dart:32  # ShoppingListApi.getList
+POST /shopping_lists/posts  lib/generic/shopping_list/data/shopping_list_repository.dart:43  # ShoppingListApi.addSavedPostToList
+DELETE /shopping_lists/posts/{listId}/{savedPostId}  lib/generic/shopping_list/data/shopping_list_repository.dart:54  # ShoppingListApi.removeSavedPostFromList (?userId=)
+DELETE /shopping_lists/posts/{listId}  lib/generic/shopping_list/data/shopping_list_repository.dart:65  # ShoppingListApi.removePostFromList
+POST /shopping_lists  lib/generic/shopping_list/data/shopping_list_repository.dart:76  # ShoppingListApi.createShoppingList
+POST /shopping_lists/users  lib/generic/shopping_list/data/shopping_list_repository.dart:87  # ShoppingListApi.joinShoppingList
+DELETE /shopping_lists/users  lib/generic/shopping_list/data/shopping_list_repository.dart:98  # ShoppingListApi.leaveShoppingList
+DELETE /shopping_lists/{listId}  lib/generic/shopping_list/data/shopping_list_repository.dart:109  # ShoppingListApi.deleteList (?userId=)
+
+# lib/generic/store/data/stores_repository.dart
+GET /store  lib/generic/store/data/stores_repository.dart:16  # StoreApi.getStores (?country=)
+GET /store/posts/{id}  lib/generic/store/data/stores_repository.dart:27  # StoreApi.getPostsByStore (query string in source has a second '?' before country)
+GET /store/{id}  lib/generic/store/data/stores_repository.dart:46  # StoreApi.getStore
+
+# lib/generic/user/data/user_repository.dart
+GET /user/id/{id}  lib/generic/user/data/user_repository.dart:15  # UserApi.getUserById
+GET /user/uid/{uid}  lib/generic/user/data/user_repository.dart:26  # UserApi.getUserByUid
+PUT /user/id/{id}  lib/generic/user/data/user_repository.dart:37  # UserApi.updateUser
+POST /user  lib/generic/user/data/user_repository.dart:48  # UserApi.createUser
+GET /user/username/{username}  lib/generic/user/data/user_repository.dart:59  # UserApi.getUserByUsername
+
+# lib/generic/upload/data/r2_upload_service.dart
+POST /upload/presign  lib/generic/upload/data/r2_upload_service.dart:46  # direct Dio
+PUT ?  lib/generic/upload/data/r2_upload_service.dart:63  # direct Dio; presigned R2 upload URL from the /upload/presign response
+
+# Excluded sites
+# lib/generic/api/*.g.dart  _dio.fetch(...) in the generated _XxxApi classes  — Retrofit implementation bodies (labelled at interface call sites)
+# lib/feature/search/bloc/search_bloc.dart:44  index.search(...)  — Meilisearch SDK client (MeiliSearchClient on dotenv SEARCH_API, index 'posts'); third-party client library, not Dio/http in app code
+# lib/main.dart:76  Supabase.initialize  — Supabase SDK (v0.2)
+# lib/feature/login/use_case/email_login_use_case.dart:14  supabase.auth.signInWithPassword  — Supabase SDK (v0.2)
+# lib/feature/login/use_case/email_register_use_case.dart:14  supabase.auth.signUp  — Supabase SDK (v0.2)
+# lib/feature/login/use_case/google_login.dart:27  supabase.auth.signInWithIdToken  — Supabase SDK (v0.2)
+# lib/feature/login/use_case/apple_login.dart:11, discord_login.dart:11, spotify_login.dart:11  supabase.auth.signInWithOAuth  — Supabase SDK / browser OAuth
+# lib/feature/account/bloc/account_bloc.dart:103  supabase.auth.signOut  — Supabase SDK (v0.2)
+# lib/generic/post/use_case/delete_post_image_use_case.dart:17  supabase.storage.from('posts').remove  — Supabase SDK (v0.2)
+# lib/main.dart:85,88,115; lib/feature/init/bloc/init_bloc.dart:33-34  OneSignal, twicpics install, Sentry, Posthog  — SDK telemetry/push, no app-defined request
+# lib/generic/widget/cdn_image.dart:19,60  CachedNetworkImage(imageUrl) incl. netlify image proxy URL  — image widget fetch
+# CachedNetworkImage / Image.network / NetworkImage in saved_post_list_tile.dart, create_post_page.dart, store_picker.dart,
+#   post_detail_view_component.dart, user_info.dart, user_detail_view*.dart, shopping_list_*.dart, store_posts_view.dart  — image widget fetches
+# lib/generic/upload/data/r2_upload_service.dart:22-23  Uri.parse(file path)  — local file path
+# lib/generic/user/components/instagram_button.dart:38  launchUrl(instagram)  — browser
+# lib/feature/notification_page/view/component/notification_container.dart:267  launchUrl(notification.url)  — browser
+# lib/feature/login/view/login_screen.dart:153  launchUrl(https://superkauf-api.krejzac.cz/terms)  — browser
+# lib/feature/settings/view/components/socials.dart:29,56  launchUrl(instagram, discord)  — browser

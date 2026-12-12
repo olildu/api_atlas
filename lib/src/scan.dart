@@ -54,8 +54,10 @@ Future<Inventory> scan(Workspace workspace) async {
     if (Platform.environment['API_ATLAS_DEBUG'] != null) {
       stderr.writeln('round $rounds: ${pending.length} files, ${solver.wrappers.length} wrappers');
     }
-    final wrapperNames = {for (final id in solver.wrappers.keys) shortName(id)};
-    pending = {...referenced.where(index.files.contains), ...index.mentioning(wrapperNames)}.difference(resolved);
+    final names = {
+      for (final id in {...solver.wrappers.keys, ...solver.missing}) shortName(id),
+    };
+    pending = {...referenced.where(index.files.contains), ...index.mentioning(names)}.difference(resolved);
   }
   await collection.dispose();
 

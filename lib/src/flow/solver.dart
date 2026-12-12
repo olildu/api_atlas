@@ -9,6 +9,8 @@ class Solver {
   final _builders = <String, Template>{};
   final _variables = <String, Template>{};
   final wrappers = <String, Wrapper>{};
+  final _overrides = <String, Set<String>>{};
+  final _clientOverrides = <String>{};
 
   /// Ids of variables and builders that were needed but never seen. The
   /// caller resolves the files declaring them and tries again.
@@ -19,6 +21,10 @@ class Solver {
     _builders.addAll(facts.builders);
     _variables.addAll(facts.variables);
     wrappers.addAll(facts.declaredWrappers);
+    for (final MapEntry(:key, :value) in facts.overrides.entries) {
+      _overrides.putIfAbsent(key, () => {}).addAll(value);
+    }
+    _clientOverrides.addAll(facts.clientOverrides);
   }
 
   /// Finds wrappers until no new ones appear. Returns the number found.
@@ -46,12 +52,24 @@ class Solver {
     return wrappers.length - before;
   }
 
+  /// A wrapper's own call is skipped in favour of its callers', unless nothing
+  /// in the workspace calls it: then the request comes from outside the app
+  /// (a library calling an override, say) and the call inside is all we have.
   List<Operation> operations({required String Function(String file) relative}) {
+    final called = {
+      for (final site in _calls)
+        if (wrappers.containsKey(site.callee)) site.callee,
+    };
+    bool reachedFromCallers(String wrapper) => called.contains(wrapper) || _clientOverrides.contains(wrapper);
+
     final byKey = <String, Operation>{};
     for (final site in _calls) {
       final request = _request(site);
       if (request == null) continue;
-      if (site.caller != null && wrappers.containsKey(site.caller) && _isInternal(request)) continue;
+      final caller = site.caller;
+      if (caller != null && wrappers.containsKey(caller) && _isInternal(request) && reachedFromCallers(caller)) {
+        continue;
+      }
       for (final operation in _operations(site, request, relative(site.file))) {
         final key = '${operation.key} ${operation.location}';
         final existing = byKey[key];
@@ -130,14 +148,28 @@ class Solver {
     return resolve(value, {...active, id});
   }
 
+  /// A call to a function or getter in the workspace. When subclasses
+  /// override it, each override is one alternative.
   Template _builderCall(String callee, Map<String, Template> args, Set<String> active) {
     final body = _builders[callee];
-    if (body == null || active.contains(callee)) {
+    final overriders = _overrides[callee] ?? const <String>{};
+    if (active.contains(callee) || (body == null && overriders.isEmpty)) {
       if (body == null) missing.add(callee);
       return Template.hole(shortName(callee), opaque: true);
     }
     final env = {for (final MapEntry(:key, :value) in args.entries) key: resolve(value, active)};
-    return resolve(body.substitute(env), {...active, callee});
+    final inner = {...active, callee};
+    return Template.oneOf([
+      if (body != null) resolve(body.substitute(env), inner),
+      for (final id in overriders) _implementation(id, env, inner),
+    ]);
+  }
+
+  Template _implementation(String id, Map<String, Template> env, Set<String> active) {
+    if (_builders[id] case final body?) return resolve(body.substitute(env), active);
+    if (_variables.containsKey(id)) return _variable(id, active);
+    missing.add(id);
+    return Template.hole(shortName(id), opaque: true);
   }
 
   Iterable<Operation> _operations(CallSite site, _Request request, String file) sync* {

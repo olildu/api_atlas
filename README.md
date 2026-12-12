@@ -35,14 +35,18 @@ exclude_paths: ['lib/generated/**']
 
 ## Accuracy
 
-Measured against hand-labelled call lists, see `benchmark/`:
+Measured against hand-labelled call lists for four public apps, see `benchmark/`:
 
-| App | Recall | Precision | Warm scan | Cold scan |
-|---|---|---|---|---|
-| Lichess mobile, 536 files | 97.1% (135/139) | 97.8% | 2.7 s, 0.75 GB | 9 s, 2.1 GB |
-| Compass, 100 files | 100% (9/9) | 100% | under 1 s, 0.1 GB | |
+| App | Calls through | Recall | Precision |
+|---|---|---|---|
+| Lichess mobile, 536 files | package:http behind extensions, a custom client, a batching layer | 100% (139/139) | 99.3% |
+| Paperless Mobile | Dio, a CRUD mixin whose path comes from a getter seven classes override | 100% (80/80) | 98.8% |
+| Superkauf | Retrofit, 10 `@RestApi` interfaces | 100% (45/45) | 100% |
+| Compass, 100 files | dart:io HttpClient behind an ApiClient | 100% (9/9) | 100% |
 
-Compiled binary on an M-series Mac. "Cold" is the first run with an empty summary cache.
+The extras are calls whose URL comes from a server response or the retry of a failed request; they are listed as unresolved with the code that builds the URL, never dropped.
+
+Speed, Lichess on an M-series Mac with the compiled binary: 2.7 s and 0.75 GB with a warm cache, 9 s and 2.1 GB on the first run.
 
 ## Layout
 

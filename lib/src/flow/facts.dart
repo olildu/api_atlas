@@ -72,6 +72,14 @@ class FileFacts {
   /// methods, keyed by the method's id. Their URLs use [Param]s of that method.
   final declaredWrappers = <String, Wrapper>{};
 
+  /// Members declared in this file, keyed by the id of the workspace member
+  /// they override. A call to the overridden member may run any of them.
+  final overrides = <String, Set<String>>{};
+
+  /// Ids of methods that re-implement a client API, such as a `BaseClient`
+  /// subclass's `get`. They are reached through the client interface.
+  final clientOverrides = <String>{};
+
   /// Workspace files declaring something this file refers to.
   final references = <String>{};
 }
