@@ -1,4 +1,4 @@
-## Unreleased
+## 0.2.0
 
 - GraphQL: calls through `package:graphql`'s `GraphQLClient` (`query`, `watchQuery`, `mutate`, `watchMutation`, `subscribe`) are listed as `QUERY`, `MUTATION` or `SUBSCRIPTION` rows named after the operation, with its top-level fields in `--json`. Documents are followed through `gql()`, options objects held in local variables, constants, switches and wrappers. The endpoint comes from `HttpLink` when it's visible. `--hosts` groups operations without one as `(graphql)`; `check --openapi` skips them.
 - Request objects: when a request's whole URL or GraphQL document is a constructor argument stored in a field (`QueuedRequest(document: ...)` sent later by a queue), the call is reported where each object is built. Objects rebuilt from storage or JSON are left out, and when no build site gives a known value the place that sends them is reported as before.
