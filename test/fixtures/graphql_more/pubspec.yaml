@@ -1,0 +1,16 @@
+name: graphql_more
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  dio: ^5.4.0
+  ferry:
+    path: ../../stubs/ferry
+  ferry_flutter:
+    path: ../../stubs/ferry_flutter
+  graphql: 5.2.0-beta.9
+  graphql_flutter:
+    path: ../../stubs/graphql_flutter
+  http: ^1.2.0

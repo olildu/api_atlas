@@ -2,6 +2,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/element/element.dart';
 
+import '../clients/graphql_document.dart';
 import 'ids.dart';
 import 'template.dart';
 
@@ -224,6 +225,39 @@ class Evaluator {
     if (_isUri(ctor.enclosingElement)) return _uri(ctor.name ?? 'new', e.argumentList);
     if (_isDio(ctor.enclosingElement)) return _dioBaseUrl(e);
     if (_isGraphqlLink(ctor.enclosingElement)) return _graphqlEndpoint(e);
+    if (_ferryRequest(ctor.enclosingElement) case final document?) return Template.text(document);
+    return null;
+  }
+
+  /// A ferry request class, `GGetUserReq` in `user.req.gql.dart`, stands for
+  /// the document it was generated from.
+  String? _ferryRequest(InterfaceElement type) {
+    final file = type.library.firstFragment.source.fullName;
+    if (!file.endsWith('.req.gql.dart')) return null;
+    final name = RegExp(r'^G(\w+)Req$').firstMatch(type.name ?? '')?.group(1);
+    return name == null ? null : ferryDocument(file, name);
+  }
+
+  /// The `'query'` entry of a request body sent as GraphQL over plain HTTP:
+  /// `jsonEncode({'query': document, ...})` or a map given to Dio. Null when
+  /// the body has no such entry.
+  Template? graphqlQuery(Expression body) {
+    Expression resolve(Expression e) => switch (e.unParenthesized) {
+      SimpleIdentifier(element: LocalVariableElement() && final local) when locals[local] != null => resolve(
+        locals[local]!,
+      ),
+      MethodInvocation(methodName: SimpleIdentifier(name: 'jsonEncode' || 'encode'), :final argumentList)
+          when argumentList.arguments.isNotEmpty =>
+        resolve(argumentList.arguments.first.argumentExpression),
+      final other => other,
+    };
+    if (resolve(body) case SetOrMapLiteral(:final elements)) {
+      for (final element in elements) {
+        if (element case MapLiteralEntry(key: SimpleStringLiteral(value: 'query'), :final value)) {
+          return evalOrHole(value);
+        }
+      }
+    }
     return null;
   }
 

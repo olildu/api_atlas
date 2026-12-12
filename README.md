@@ -40,7 +40,12 @@ To leave a call out, put `// api_atlas: ignore` at the end of its line or on the
 
 ### GraphQL
 
-Calls through `package:graphql` (and `graphql_flutter`, which re-exports it) are listed by operation:
+GraphQL operations are listed by type and name, whichever way the app sends them:
+
+- `package:graphql`'s `GraphQLClient` (`query`, `mutate`, `subscribe`, `watchQuery`, `watchMutation`);
+- `graphql_flutter`'s `Query`, `Mutation` and `Subscription` widgets and its `useQuery`/`useMutation`/`useSubscription` hooks;
+- ferry's `client.request(GGetUserReq(...))` and ferry_flutter's `Operation` widget, read from the `.graphql` file the request class was generated from;
+- a plain `http` or Dio POST whose body has a `'query'` entry, when that entry is a GraphQL document or the URL names GraphQL. The URL becomes the operation's endpoint.
 
 ```
 QUERY     me              lib/user_service.dart:6   GraphQLMixin.query

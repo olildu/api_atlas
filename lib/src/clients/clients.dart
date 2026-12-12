@@ -50,6 +50,8 @@ ClientCall? clientCallFor(ExecutableElement callee) {
   if (library.startsWith('package:dio/')) return _dio(callee);
   if (library == 'dart:io' || library == 'dart:_http') return _dartIo(callee);
   if (library.startsWith('package:graphql/')) return _graphql(callee);
+  if (library.startsWith('package:graphql_flutter/')) return _graphqlFlutter(callee);
+  if (library.startsWith('package:ferry/') || library.startsWith('package:ferry_flutter/')) return _ferry(callee);
   if (callee is ConstructorElement && _isHttpRequest(callee.enclosingElement)) {
     return _requestConstructor(callee);
   }
@@ -126,4 +128,37 @@ ClientCall? _graphql(ExecutableElement callee) {
   };
   if (type == null) return null;
   return ClientCall(client: 'graphql', urlParam: 'options', urlField: 'document', method: type);
+}
+
+/// The `Query`, `Mutation` and `Subscription` widgets and the `useQuery`
+/// family of hooks, which take the same options as the client.
+ClientCall? _graphqlFlutter(ExecutableElement callee) {
+  final type = callee is ConstructorElement
+      ? switch (callee.enclosingElement.name) {
+          'Query' => 'QUERY',
+          'Mutation' => 'MUTATION',
+          'Subscription' => 'SUBSCRIPTION',
+          _ => null,
+        }
+      : switch (callee.name) {
+          'useQuery' || 'useQueryOnClient' || 'useWatchQuery' || 'useWatchQueryOnClient' => 'QUERY',
+          'useMutation' || 'useMutationOnClient' || 'useWatchMutation' || 'useWatchMutationOnClient' => 'MUTATION',
+          'useSubscription' || 'useSubscriptionOnClient' => 'SUBSCRIPTION',
+          _ => null,
+        };
+  if (type == null) return null;
+  return ClientCall(client: 'graphql', urlParam: 'options', urlField: 'document', method: type);
+}
+
+/// ferry's `Client.request` and ferry_flutter's `Operation` widget take a
+/// generated request object, which the evaluator turns into its document.
+ClientCall? _ferry(ExecutableElement callee) {
+  final owner = callee.enclosingElement?.name;
+  if (callee.name == 'request' && owner == 'Client') {
+    return const ClientCall(client: 'graphql', urlParam: 'request', method: 'QUERY');
+  }
+  if (callee is ConstructorElement && owner == 'Operation') {
+    return const ClientCall(client: 'graphql', urlParam: 'operationRequest', method: 'QUERY');
+  }
+  return null;
 }

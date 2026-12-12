@@ -129,6 +129,13 @@ class Solver {
     return a.baseUrl != null && a.baseUrl!.startsWith('https:') && !b.baseUrl!.startsWith('https:');
   }
 
+  /// Whether a body's `'query'` entry is a GraphQL document: it reads as an
+  /// operation, or the URL it's posted to names GraphQL. A search API's
+  /// `{'query': 'pizza'}` is neither.
+  bool _sendsGraphql(Template query, Template url) =>
+      url.render().toLowerCase().contains('graphql') ||
+      query.alternatives().any((q) => q.isPlainText && readOperation(q.render()) != null);
+
   /// The constructor whose parameter is the whole of [url], when that isn't
   /// [caller]: a field set by `Request(this.url)` and sent later.
   String? _requestObject(Template url, String? caller) {
@@ -173,8 +180,19 @@ class Solver {
         );
       }
       final knownBase = base != null && base.parts.any((p) => p is Text);
+      final fullUrl = !knownBase || _isAbsolute(url) ? url : base + url;
+      if (env[graphqlKey] case final query? when _sendsGraphql(query, fullUrl)) {
+        return _Request(
+          url: query,
+          method: Template.text('QUERY'),
+          client: 'graphql',
+          via: const [],
+          urlSource: site.sources[graphqlKey],
+          endpoint: fullUrl,
+        );
+      }
       return _Request(
-        url: !knownBase || _isAbsolute(url) ? url : base + url,
+        url: fullUrl,
         method: method,
         client: client.client,
         via: const [],

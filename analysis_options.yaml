@@ -4,6 +4,7 @@ analyzer:
   exclude:
     - spikes/**
     - test/fixtures/**
+    - test/stubs/**
     - benchmark/corpus/**
 
 linter:

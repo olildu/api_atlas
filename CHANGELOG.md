@@ -1,3 +1,9 @@
+## Unreleased
+
+- GraphQL through `graphql_flutter`: the `Query`, `Mutation` and `Subscription` widgets and the `useQuery`, `useMutation` and `useSubscription` hooks.
+- GraphQL through ferry: `client.request(GGetUserReq(...))` and ferry_flutter's `Operation` widget. The operation is read from the `.graphql` file the request class was generated from (beside it, or above its `__generated__` folder).
+- GraphQL sent as a plain `http` or Dio POST with a `'query'` entry in the body (`jsonEncode({'query': ...})` or a map), when the entry is a GraphQL document or the URL names GraphQL. These are listed as GraphQL operations with the URL as endpoint, instead of one `POST /graphql`.
+
 ## 0.3.0
 
 - `check --graphql-schema <file>` checks every GraphQL operation against the backend's schema, given as SDL or as an introspection result in JSON. Each selection is walked through the schema's types, following fragments and `... on Type`; a field the schema lacks, or a mutation or subscription it doesn't serve, fails the check. Root fields no operation selects are listed. It can be combined with `--openapi`.

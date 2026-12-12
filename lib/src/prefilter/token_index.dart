@@ -19,6 +19,8 @@ class TokenIndex {
     'package:retrofit/',
     'package:graphql/',
     'package:graphql_flutter/',
+    'package:ferry/',
+    'package:ferry_flutter/',
   ];
 
   static const _seedTypes = {

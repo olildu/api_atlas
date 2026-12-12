@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:gql/ast.dart';
 import 'package:gql/language.dart';
+import 'package:path/path.dart' as p;
 
 /// The operation a GraphQL document sends: its type, name and top-level
 /// fields.
@@ -143,3 +146,33 @@ Set<String>? fieldPaths(String document) {
 Map<String, FragmentDefinitionNode> fragmentsOf(DocumentNode document) => {
   for (final fragment in document.definitions.whereType<FragmentDefinitionNode>()) fragment.name.value: fragment,
 };
+
+/// The document behind a ferry request class such as `GGetUserReq`, read
+/// from the `.graphql` file its `.req.gql.dart` was generated from: the
+/// operation [name] and the fragments defined beside it. Null when the
+/// source file can't be found or has no such operation.
+String? ferryDocument(String generatedFile, String name) {
+  final base = p.basename(generatedFile).replaceFirst(RegExp(r'\.req\.gql\.dart$'), '');
+  final dir = p.dirname(generatedFile);
+  final candidates = [
+    p.join(dir, '$base.graphql'),
+    // ferry writes to `__generated__` beside the sources by default.
+    if (p.basename(dir) == '__generated__') p.join(p.dirname(dir), '$base.graphql'),
+  ];
+  for (final file in candidates) {
+    final parsed = _graphqlFiles.putIfAbsent(file, () {
+      final f = File(file);
+      return f.existsSync() ? parseDocument(f.readAsStringSync()) : null;
+    });
+    if (parsed == null) continue;
+    final operation = parsed.definitions.whereType<OperationDefinitionNode>().where((o) => o.name?.value == name);
+    if (operation.isEmpty) continue;
+    return [
+      printNode(operation.first),
+      for (final fragment in parsed.definitions.whereType<FragmentDefinitionNode>()) printNode(fragment),
+    ].join('\n');
+  }
+  return null;
+}
+
+final _graphqlFiles = <String, DocumentNode?>{};

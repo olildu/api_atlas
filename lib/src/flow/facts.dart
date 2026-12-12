@@ -48,6 +48,7 @@ class CallSite {
 const urlKey = '#url';
 const methodKey = '#method';
 const baseKey = '#base';
+const graphqlKey = '#graphql';
 
 /// A function that sends whatever URL its caller gives it, directly or
 /// through other wrappers.

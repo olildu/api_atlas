@@ -1,0 +1,13 @@
+{
+  "operations": [
+    {"method": "QUERY", "path": "feed", "file": "lib/widgets.dart", "line": 6, "confidence": "resolved"},
+    {"method": "MUTATION", "path": "like", "file": "lib/widgets.dart", "line": 9, "confidence": "resolved"},
+    {"method": "QUERY", "path": "profile", "file": "lib/widgets.dart", "line": 16, "confidence": "resolved"},
+    {"method": "QUERY", "path": "GetUser", "file": "lib/ferry_usage.dart", "line": 12, "confidence": "resolved"},
+    {"method": "MUTATION", "path": "DeleteUser", "file": "lib/ferry_usage.dart", "line": 16, "confidence": "resolved"},
+    {"method": "QUERY", "path": "GetUser", "file": "lib/ferry_usage.dart", "line": 20, "confidence": "resolved"},
+    {"method": "QUERY", "path": "stats", "baseUrl": "https://api.example.com/graphql", "file": "lib/raw_post.dart", "line": 9, "confidence": "resolved"},
+    {"method": "QUERY", "path": "orders", "baseUrl": "/v2/graphql", "file": "lib/raw_post.dart", "line": 24, "confidence": "resolved", "via": ["GqlClient.run"]},
+    {"method": "POST", "path": "/search", "file": "lib/raw_post.dart", "line": 27, "confidence": "resolved"}
+  ]
+}

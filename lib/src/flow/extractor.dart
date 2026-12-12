@@ -284,6 +284,19 @@ class _Extractor extends RecursiveAstVisitor<void> {
     };
     if (methodValue != null) args[methodKey] = methodValue;
 
+    // GraphQL sent as a plain POST: `body: jsonEncode({'query': ...})`.
+    final bodyParam = switch (client.client) {
+      'http' => 'body',
+      'dio' => 'data',
+      _ => null,
+    };
+    if (argument(bodyParam) case final body?) {
+      if (evaluator.graphqlQuery(body) case final query?) {
+        args[graphqlKey] = query;
+        sources[graphqlKey] = body.toSource();
+      }
+    }
+
     final base =
         (client.urlField == null || client.isGraphql ? null : evaluator.field(url, 'baseUrl')) ??
         evaluator.eval(receiver);
