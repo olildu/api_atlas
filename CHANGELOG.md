@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.0
 
 - `check --graphql-schema <file>` checks every GraphQL operation against the backend's schema, given as SDL or as an introspection result in JSON. Each selection is walked through the schema's types, following fragments and `... on Type`; a field the schema lacks, or a mutation or subscription it doesn't serve, fails the check. Root fields no operation selects are listed. It can be combined with `--openapi`.
 - `diff` compares GraphQL documents: an operation whose document changed is a changed call, shown with the fields it added and removed (`QUERY me: +me.email -me.name`). Comments and layout don't count.
