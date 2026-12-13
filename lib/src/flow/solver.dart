@@ -18,6 +18,10 @@ class Solver {
   final _clientOverrides = <String>{};
   final _declarations = <String, MemberLocation>{};
 
+  /// Wrappers that build a request object and return it, as
+  /// `QueuedRequest.mutation(...)` does, rather than send it.
+  final _objectFactories = <String>{};
+
   /// Ids of the wrappers each operation goes through, as in its `via`.
   final _viaIds = Map<Operation, List<String>>.identity();
 
@@ -73,6 +77,7 @@ class Solver {
         }
         final url = _ownParamsOnly(request.url, caller);
         if (url.startsWithParam || (request.method?.hasParam ?? false)) {
+          if (request.requestObject != null && site.returned && _buildsObject(site)) _objectFactories.add(caller);
           wrappers[caller] = Wrapper(
             url: url,
             method: request.method,
@@ -97,6 +102,7 @@ class Solver {
     wrappers
       ..clear()
       ..addAll(_declared);
+    _objectFactories.clear();
     solve();
     _viaIds.clear();
     final called = {
@@ -134,6 +140,10 @@ class Solver {
         } else if (request.requestObject case final object?) {
           if (operation.confidence == Confidence.heuristic) continue;
           resolvedObjects.add(object);
+          if (!_buildsObject(site)) {
+            add(operation);
+            continue;
+          }
           for (final (at, via) in _factoryCalls(site)) {
             add(at == null ? operation : _movedTo(operation, at, via, relative(at.file)));
           }
@@ -192,6 +202,12 @@ class Solver {
         for (final (at, via) in _factoryCalls(call, {...seen, factory})) (at ?? call, [...via, call.callee]),
     ];
   }
+
+  /// Whether [site] gives its caller the request object it builds: it calls
+  /// the object's constructor or a factory, rather than a wrapper that sends
+  /// the object itself.
+  bool _buildsObject(CallSite site) =>
+      site.callee == wrappers[site.callee]?.requestObject || _objectFactories.contains(site.callee);
 
   Operation _movedTo(Operation operation, CallSite at, List<String> via, String file) {
     final moved = Operation(

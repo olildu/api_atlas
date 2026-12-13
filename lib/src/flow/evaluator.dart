@@ -61,8 +61,8 @@ class Evaluator {
     ConditionalExpression() => _conditional(e),
     SwitchExpression(:final cases) => _oneOf([for (final c in cases) c.expression]),
     SimpleIdentifier() => _reference(e.element, e),
-    PrefixedIdentifier() => _member(e.prefix, e.identifier.name) ?? _reference(e.element, e),
-    PropertyAccess() => _member(e.target, e.propertyName.name) ?? _reference(e.propertyName.element, e),
+    PrefixedIdentifier() => _member(e.prefix, e.identifier) ?? _reference(e.element, e),
+    PropertyAccess() => _member(e.target, e.propertyName) ?? _reference(e.propertyName.element, e),
     InstanceCreationExpression() => _creation(e),
     MethodInvocation() => _invocation(e),
     FunctionExpressionInvocation() => _lookup(e.element, e.typeArgumentTypes, e.argumentList),
@@ -154,6 +154,10 @@ class Evaluator {
   }
 
   Template? _variable(PropertyInducingElement variable) {
+    // `NetworkRequestType.post`, read later as `.name` for the method.
+    if (variable is FieldElement && variable.isEnumConstant && _httpVerbs.contains(variable.name)) {
+      return Template.text(variable.name!);
+    }
     final value = variable.computeConstantValue();
     final constant = value == null ? null : value.toStringValue() ?? constantDocument(value);
     if (constant != null) return Template.text(constant);
@@ -162,8 +166,11 @@ class Evaluator {
   }
 
   /// `uri.path`, `uri.toString()` and the like keep the underlying value.
-  /// `entry.key` on a loop over `map.entries` is each key of the map.
-  Template? _member(Expression? target, String name) {
+  /// `entry.key` on a loop over `map.entries` is each key of the map. A
+  /// field of a workspace class, as in `request.path`, is that field instead,
+  /// and an enum's `.name` is the enum value.
+  Template? _member(Expression? target, SimpleIdentifier member) {
+    final name = member.name;
     if (target == null) return null;
     if ((name == 'key' || name == 'value') && target is SimpleIdentifier) {
       if (iterated[target.element] case PrefixedIdentifier(
@@ -173,7 +180,8 @@ class Evaluator {
         return _elements(prefix, name == 'key' ? _Pick.key : _Pick.value);
       }
     }
-    if (!_passThrough.contains(name)) return null;
+    if (name == 'name' && target.staticType?.element is EnumElement) return eval(target);
+    if (!_passThrough.contains(name) || (member.element != null && isWorkspace(member.element!))) return null;
     return eval(target);
   }
 
@@ -228,6 +236,8 @@ class Evaluator {
   }
 
   static const _passThrough = {'path', 'url', 'uri', 'toString'};
+
+  static const _httpVerbs = {'get', 'post', 'put', 'patch', 'delete', 'head', 'options'};
 
   Template? _creation(InstanceCreationExpression e) {
     final ctor = e.constructorName.element;
@@ -424,6 +434,9 @@ class Evaluator {
       return _uri(name, e.argumentList);
     }
     if (name == 'toString' && e.argumentList.arguments.isEmpty) return eval(e.target);
+    if ((name == 'replaceFirst' || name == 'replaceAll') && _isString(callee?.enclosingElement)) {
+      return _replace(e, all: name == 'replaceAll');
+    }
     // `gql(document)` parses a document; we keep the text. `auth.concat(http)`
     // ends in the link that sends the request.
     if (callee is ExecutableElement && _isGraphqlFunction(callee)) {
@@ -500,6 +513,42 @@ class Evaluator {
     onReference?.call(element);
     return Template([part]);
   }
+
+  /// `'https://{lang}.example.com'.replaceFirst('{lang}', code)` with a
+  /// literal pattern found in the text puts `code` in its place.
+  Template? _replace(MethodInvocation e, {required bool all}) {
+    if (e.argumentList.arguments case [SimpleStringLiteral(value: final pattern), final Expression replacement]
+        when pattern.isNotEmpty) {
+      final target = eval(e.target);
+      return target == null ? null : _replaced(target, pattern, replacement, all: all);
+    }
+    return null;
+  }
+
+  Template? _replaced(Template target, String pattern, Expression replacement, {required bool all}) {
+    final value = eval(replacement);
+    final inserted = value != null && !value.isOpaque ? value.parts : [Hole(holeName(replacement))];
+    var replaced = false;
+    final parts = <Part>[];
+    for (final part in target.compact.parts) {
+      if (part is! Text || (replaced && !all)) {
+        parts.add(part);
+        continue;
+      }
+      var rest = part.value;
+      for (var at = rest.indexOf(pattern); at >= 0 && (all || !replaced); at = rest.indexOf(pattern)) {
+        parts
+          ..add(Text(rest.substring(0, at)))
+          ..addAll(inserted);
+        rest = rest.substring(at + pattern.length);
+        replaced = true;
+      }
+      parts.add(Text(rest));
+    }
+    return replaced ? Template(parts) : null;
+  }
+
+  bool _isString(Element? type) => type?.name == 'String' && type?.library?.uri.toString() == 'dart:core';
 
   bool _isUri(Element? type) => type?.name == 'Uri' && type?.library?.uri.toString() == 'dart:core';
 

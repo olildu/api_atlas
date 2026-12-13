@@ -1,0 +1,13 @@
+{
+  "operations": [
+    {"method": "GET", "path": "/orders/{id}", "file": "lib/api_client.dart", "line": 52, "confidence": "resolved", "via": ["OrdersApi._call", "ApiRequest", "sendPrepared"]},
+    {"method": "POST", "path": "/orders/{id}/cancel", "file": "lib/api_client.dart", "line": 56, "confidence": "resolved"},
+    {"method": "POST", "path": "/orders/{id}/refund", "file": "lib/api_client.dart", "line": 56, "confidence": "resolved"},
+    {"method": "GET", "path": "/users", "baseUrl": "https://{region}.example.com", "file": "lib/api_client.dart", "line": 59, "confidence": "resolved"}
+  ],
+  "wrappers": [
+    {"name": "ApiRequest", "file": "lib/api_client.dart", "line": 8, "column": 9, "operations": 4},
+    {"name": "sendPrepared", "file": "lib/api_client.dart", "line": 24, "column": 27, "operations": 4},
+    {"name": "OrdersApi._call", "file": "lib/api_client.dart", "line": 46, "column": 29, "operations": 4}
+  ]
+}

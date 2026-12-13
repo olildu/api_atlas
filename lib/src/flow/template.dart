@@ -28,16 +28,23 @@ final class Template {
   /// Whether a parameter decides which URL this is, rather than filling a
   /// value inside it. That is what makes a function a wrapper. A base URL in
   /// front doesn't count: in `'$base$path'` and `'https://api.example.com$path'`
-  /// the path parameter still decides the URL.
+  /// the path parameter still decides the URL. One inside a host name, as in
+  /// `'https://$region.example.com/users'`, is only a value in it.
   bool get startsWithParam => alternatives().any((t) {
     final prefix = StringBuffer();
-    for (final part in t.parts) {
-      if (part is Param) return true;
+    final parts = t.compact.parts;
+    for (final (index, part) in parts.indexed) {
+      if (part is Param) {
+        final next = parts.elementAtOrNull(index + 1);
+        return !(prefix.toString().contains('://') && next is Text && !next.value.startsWith(_hostEnd));
+      }
       if (part is Text) prefix.write(part.value);
       if (!_baseOnly.hasMatch(prefix.toString())) return false;
     }
     return false;
   });
+
+  static final _hostEnd = RegExp('[/?#:]');
 
   static final _baseOnly = RegExp(r'^([a-z][a-z0-9+.-]*:(//[^/?#]*)?)?/?$', caseSensitive: false);
 

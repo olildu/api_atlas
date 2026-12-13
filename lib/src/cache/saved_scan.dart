@@ -11,7 +11,7 @@ import '../workspace/workspace.dart';
 import 'scan_cache.dart';
 
 /// Bumped when what is saved changes shape, so older entries are ignored.
-const cacheFormat = 4;
+const cacheFormat = 5;
 
 /// A finished scan of one workspace, saved in a [ScanCache].
 ///
