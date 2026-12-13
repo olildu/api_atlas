@@ -1,3 +1,15 @@
+## Unreleased
+
+- Scans are cached in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it). When nothing changed, a rerun reads the saved scan in well under a second; after an edit, only the files whose facts can have changed are resolved again. `diff` and `usage --refs` reuse the scan of each commit, and the MCP server reads saved scans. `--no-cache` or `API_ATLAS_NO_CACHE=1` scans from scratch. The cache is capped at 256 MB.
+- Dependency injection: a GraphQL client or Dio looked up with GetIt, Provider or Riverpod takes its endpoint or base URL from where it was registered, and a global client from every value assigned to it.
+- Chopper: methods of a `@ChopperApi` service are listed like Retrofit's, with the `ChopperClient`'s base URL in front.
+- graphql_codegen: `client.query$GetUser()` and the other generated helpers, hooks and widgets send the operation they were generated for.
+- Supabase, Firestore and Cloud Functions calls are listed under the clients `supabase`, `firestore` and `functions`, with the table, document path or function name as the path (`collection('users').doc(id)` reads as `users/{id}`). `check` skips them and `export` lists them as comments.
+- ferry: documents are found when `output_dir` isn't `__generated__`, and files that only name a request class are scanned.
+- JSON Schemas for every `--json` output in `doc/schemas/`.
+- For coding agents: an `api_atlas` skill, plugin manifests, an MCP registry `server.json`, worked agent examples and a fuller `llms.txt`.
+- Benchmark: three GraphQL apps (graphql_flutter and ferry) added, seven public apps in all, with results on the docs site.
+
 ## 0.4.0
 
 - `usage <target>`: who calls an endpoint or selects a GraphQL field, matched exactly with `--graphql-schema`; `--unused` lists schema fields nothing selects, and `--refs` checks earlier versions. Exits with 1 when nothing uses the target.
