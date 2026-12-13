@@ -1,5 +1,7 @@
 # api_atlas
 
+![api_atlas listing, diffing and linting a Flutter app's backend calls](https://raw.githubusercontent.com/olildu/api_atlas/main/.github/assets/demo.gif)
+
 Reads a Flutter or Dart app's source and lists every backend call it can make: HTTP method, path template, base URL, the line it's sent from, and the wrappers it goes through. GraphQL operations are listed too, by type and name. Wrappers and URL helpers are found automatically; there's nothing to configure.
 
 On every pull request it can tell you which backend calls changed, and it can check the app's calls against the backend's OpenAPI spec.
