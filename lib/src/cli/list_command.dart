@@ -79,6 +79,23 @@ Scanned 1 file in 0.5 s.''',
         '`--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and '
             'methods. Calls without a known base URL are grouped as `(relative)`.',
       ]),
+      DocGuide('Reruns', [
+        'Each scan is saved in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it), beside the analyzer\'s '
+            'own cache. Every command that scans uses it. When nothing changed, a rerun reads the saved scan '
+            'instead of the code, in well under a second even on an app of two thousand files. Nothing changed '
+            'means: every Dart and GraphQL file under the scanned `lib/` folders and those of path dependencies '
+            'has the same size and modification time (a file that was only touched is compared by content), '
+            'and so do `api_atlas.yaml`, each package\'s pubspec, lock file, package config and analysis '
+            'options, the SDK and the api_atlas version.',
+        'After an edit, only the files whose findings could have changed are analyzed again; the rest are read '
+            'back from what the last scan saved about each file. A file is reused while its own content and the '
+            'API of every library it imports, directly or not, stay the same. Editing a method body analyzes '
+            'that one file again. Renaming a method, changing a constant or a class\'s supertype analyzes every '
+            'file that imports it, even through other files, which on a large app can be most of it.',
+        '`--no-cache`, or `API_ATLAS_NO_CACHE=1`, scans from scratch and saves nothing. Saved scans take at '
+            'most 256 MB; the ones used longest ago are deleted first. A damaged entry is ignored and written '
+            'again.',
+      ]),
     ],
   );
 

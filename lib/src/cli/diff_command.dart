@@ -75,6 +75,9 @@ Changed
         'Remote branches have to be fetched first. In a shallow CI clone, fetch the base branch '
             '(`git fetch origin main`) before diffing against `origin/main`. If the project did not exist at '
             'the ref, every call shows as added.',
+        'The scan of each commit is saved with the other cached scans (see `list`), keyed by the commit, the '
+            'package configs copied in and the SDK. Diffing against the same tag or commit again skips the '
+            'checkout and the scan. A branch that moved points at a new commit, so it is scanned again.',
       ]),
     ],
   );

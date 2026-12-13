@@ -26,7 +26,8 @@ class McpCommand extends Command<int> implements Documented {
     why:
         'Agents with a shell can run the other commands directly. Use this when the agent has no shell, or '
         'when it asks many questions in a row: the server keeps each project scanned and scans it again only '
-        'when a Dart file changes.',
+        'when a Dart file changes. Those scans, and the first one after the server starts, read what they '
+        'can from the scans saved on disk (see `list`).',
     example: 'claude mcp add api_atlas -- api_atlas mcp',
     exampleOutput: '''
 # An agent calls list_calls with {"path": "example", "filter": "orders"}:

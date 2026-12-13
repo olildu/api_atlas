@@ -74,6 +74,14 @@ When stdout is not a terminal, as in a pipe or with `-o`, the list is flat inste
 
 `--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and methods. Calls without a known base URL are grouped as `(relative)`.
 
+### Reruns
+
+Each scan is saved in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it), beside the analyzer's own cache. Every command that scans uses it. When nothing changed, a rerun reads the saved scan instead of the code, in well under a second even on an app of two thousand files. Nothing changed means: every Dart and GraphQL file under the scanned `lib/` folders and those of path dependencies has the same size and modification time (a file that was only touched is compared by content), and so do `api_atlas.yaml`, each package's pubspec, lock file, package config and analysis options, the SDK and the api_atlas version.
+
+After an edit, only the files whose findings could have changed are analyzed again; the rest are read back from what the last scan saved about each file. A file is reused while its own content and the API of every library it imports, directly or not, stay the same. Editing a method body analyzes that one file again. Renaming a method, changing a constant or a class's supertype analyzes every file that imports it, even through other files, which on a large app can be most of it.
+
+`--no-cache`, or `API_ATLAS_NO_CACHE=1`, scans from scratch and saves nothing. Saved scans take at most 256 MB; the ones used longest ago are deleted first. A damaged entry is ignored and written again.
+
 <a id="cmd-check"></a>
 
 ## api_atlas check: Check calls against an OpenAPI spec or GraphQL schema
@@ -188,6 +196,8 @@ Calls are matched by method and path, not by line, so moving code around is not 
 The ref is checked out into a temporary git worktree, which is removed afterwards; your working tree is never touched. The current side is the files on disk, uncommitted changes included. The worktree reuses the current checkout's `.dart_tool/package_config.json`, so nothing runs pub get: a dependency that changed between the two refs is analyzed at its current version.
 
 Remote branches have to be fetched first. In a shallow CI clone, fetch the base branch (`git fetch origin main`) before diffing against `origin/main`. If the project did not exist at the ref, every call shows as added.
+
+The scan of each commit is saved with the other cached scans (see `list`), keyed by the commit, the package configs copied in and the SDK. Diffing against the same tag or commit again skips the checkout and the scan. A branch that moved points at a new commit, so it is scanned again.
 
 <a id="cmd-usage"></a>
 
@@ -524,7 +534,7 @@ Paths under a known host are matched from the start; paths under a base URL set 
 
 Runs a Model Context Protocol server on stdin and stdout, so an AI coding agent can ask what an app calls, where, through which wrappers, and what changed, without scanning the project on every question.
 
-Agents with a shell can run the other commands directly. Use this when the agent has no shell, or when it asks many questions in a row: the server keeps each project scanned and scans it again only when a Dart file changes.
+Agents with a shell can run the other commands directly. Use this when the agent has no shell, or when it asks many questions in a row: the server keeps each project scanned and scans it again only when a Dart file changes. Those scans, and the first one after the server starts, read what they can from the scans saved on disk (see `list`).
 
 ```
 api_atlas mcp [arguments]
