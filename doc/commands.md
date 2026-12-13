@@ -39,6 +39,7 @@ api_atlas list [path]
 | `--json` | Print JSON (versioned schema). |
 | `--md` | Print a Markdown report. |
 | `--hosts` | Print one line per host the app calls, with counts. |
+| `--file <path>` | Only the calls reported in this file and the wrappers declared in it. Relative to the project root, or absolute. Can be given more than once. Can be given more than once. |
 | `-o, --output <file>` | Write to a file instead of stdout. |
 
 ### Example
@@ -71,6 +72,10 @@ When stdout is not a terminal, as in a pipe or with `-o`, the list is flat inste
 ### Other formats
 
 `--json` prints every call with its client, enclosing member, full wrapper chain and a confidence level: `resolved`, `inferred` (a wrapper was assumed to pass the URL through unchanged) or `heuristic`. The top-level `schema` number changes when the format changes in a way that could break a reader. The format is described by the JSON Schema in [`doc/schemas/list.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/list.schema.json); every other `--json` output embeds operations in the same shape, from [`doc/schemas/operation.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/operation.schema.json).
+
+It also lists, under `wrappers`, each wrapper the calls go through: its name as in `via`, where it is declared (the line and column of its name, or of the class name for a constructor) and how many of the listed calls go through it. Request object constructors and the factories that build them count as wrappers when they appear in `via`.
+
+`--file lib/orders_api.dart` keeps only the calls reported in that file and the wrappers declared in it, in every format. It can be given more than once. The whole project is still scanned, since calls into a file come from other files, so with a saved scan it costs no more than a full list. An editor can use `list --json --file` to annotate the file that is open.
 
 `--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and methods. Calls without a known base URL are grouped as `(relative)`, and calls through a backend SDK as `(supabase)`, `(firestore)` or `(functions)`.
 

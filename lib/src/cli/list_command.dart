@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:path/path.dart' as p;
 
 import '../inventory/inventory.dart';
 import '../out/hosts.dart';
@@ -22,6 +23,14 @@ class ListCommand extends Command<int> implements Documented {
       ..addFlag('json', negatable: false, help: 'Print JSON (versioned schema).')
       ..addFlag('md', negatable: false, help: 'Print a Markdown report.')
       ..addFlag('hosts', negatable: false, help: 'Print one line per host the app calls, with counts.')
+      ..addMultiOption(
+        'file',
+        valueHelp: 'path',
+        splitCommas: false,
+        help:
+            'Only the calls reported in this file and the wrappers declared in it. Relative to the project '
+            'root, or absolute. Can be given more than once.',
+      )
       ..addOption('output', abbr: 'o', valueHelp: 'file', help: 'Write to a file instead of stdout.');
   }
 
@@ -80,6 +89,14 @@ Scanned 1 file in 0.5 s.''',
             '[`doc/schemas/list.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/list.schema.json); every other '
             '`--json` output embeds operations in the same shape, from '
             '[`doc/schemas/operation.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/operation.schema.json).',
+        'It also lists, under `wrappers`, each wrapper the calls go through: its name as in `via`, where it is '
+            'declared (the line and column of its name, or of the class name for a constructor) and how many of '
+            'the listed calls go through it. Request object constructors and the factories that build them count '
+            'as wrappers when they appear in `via`.',
+        '`--file lib/orders_api.dart` keeps only the calls reported in that file and the wrappers declared in it, '
+            'in every format. It can be given more than once. The whole project is still scanned, since calls '
+            'into a file come from other files, so with a saved scan it costs no more than a full list. An editor '
+            'can use `list --json --file` to annotate the file that is open.',
         '`--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and '
             'methods. Calls without a known base URL are grouped as `(relative)`, and calls through a backend '
             'SDK as `(supabase)`, `(firestore)` or `(functions)`.',
@@ -124,7 +141,11 @@ Scanned 1 file in 0.5 s.''',
     };
     final output = results.option('output');
 
-    final inventory = await scanner(path);
+    final files = results.multiOption('file');
+    final scanned = await scanner(path);
+    final inventory = files.isEmpty
+        ? scanned
+        : scanned.inFiles({for (final file in files) _projectPath(file, scanned.root)});
     final text = output == null && format == _Format.table && console.outIsTerminal
         ? renderListing(
             inventory,
@@ -142,6 +163,11 @@ Scanned 1 file in 0.5 s.''',
     }
     return 0;
   }
+
+  /// [file] as operations give their location: relative to [root], with
+  /// forward slashes.
+  String _projectPath(String file, String root) =>
+      p.posix.joinAll(p.split(p.relative(p.normalize(p.join(root, file)), from: root)));
 
   String _render(Inventory inventory, _Format format, {required bool color}) => switch (format) {
     _Format.table => renderTable(inventory, color: color),

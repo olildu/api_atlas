@@ -64,7 +64,7 @@ void main() {
     List<String> options(String command) => [
       for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,
     ];
-    expect(options('list'), ['json', 'md', 'hosts', 'output']);
+    expect(options('list'), ['json', 'md', 'hosts', 'file', 'output']);
     expect(options('check'), ['openapi', 'graphql-schema', 'host', 'format', 'json', 'md', 'output']);
     expect(options('diff'), ['json', 'md', 'output', 'fail-on-change']);
     expect(options('usage'), ['graphql-schema', 'unused', 'refs', 'json']);

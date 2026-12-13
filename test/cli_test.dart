@@ -6,6 +6,7 @@ import 'package:api_atlas/src/cli/console.dart';
 import 'package:api_atlas/src/cli/runner.dart';
 import 'package:api_atlas/src/flow/call_graph.dart';
 import 'package:api_atlas/src/version.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 void main() {
@@ -61,6 +62,34 @@ void main() {
     final inventory = Inventory.fromJson(jsonDecode(out.toString()) as Map<String, Object?>);
     expect(inventory.root, 'app');
     expect(err.toString(), isEmpty);
+  });
+
+  test('--file keeps the calls reported in a file and the wrappers declared in it', () async {
+    final root = p.absolute('test', 'fixtures', 'deep_chain');
+    expect(
+      await run([
+        'list',
+        '--json',
+        '--file',
+        'lib/order_service.dart',
+        '--file',
+        p.join(root, 'lib', 'api_client.dart'),
+        root,
+      ]),
+      0,
+    );
+    final json = jsonDecode(out.toString()) as Map<String, Object?>;
+    expect(json['operations'], isEmpty);
+    expect(
+      [for (final w in json['wrappers'] as List) (w as Map)['name']],
+      ['ApiClient.send', 'OrderService.fetch', 'OrderService.submit', 'OrderService.remove'],
+    );
+
+    out.clear();
+    expect(await run(['list', '--file', './lib/order_repository.dart', root]), 0);
+    final lines = out.toString().trim().split('\n');
+    expect(lines, hasLength(5));
+    expect(lines.take(3), everyElement(contains('lib/order_repository.dart:')));
   });
 
   test('defaults the path to the current folder', () async {
