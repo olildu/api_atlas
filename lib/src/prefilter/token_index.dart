@@ -41,6 +41,11 @@ class TokenIndex {
     'GraphQLClient',
   };
 
+  /// ferry's generated request classes, such as `GGetUserReq`. A file can
+  /// send one through a client whose type is only inferred, with no import
+  /// or type name above to find it by.
+  static final _ferryRequest = RegExp(r'^G[A-Z][A-Za-z0-9_]*Req$');
+
   final _tokens = <String, Set<String>>{};
   final _seeds = <String>{};
 
@@ -50,7 +55,10 @@ class TokenIndex {
   Set<String> seeds() => {
     ..._seeds,
     for (final MapEntry(key: file, value: tokens) in _tokens.entries)
-      if (tokens.any((t) => _seedTypes.contains(t) || t.contains(r'$') && codegenHelperName.hasMatch(t))) file,
+      if (tokens.any(
+        (t) => _seedTypes.contains(t) || _ferryRequest.hasMatch(t) || t.contains(r'$') && codegenHelperName.hasMatch(t),
+      ))
+        file,
   };
 
   /// Files that mention any of [names].

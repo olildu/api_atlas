@@ -5,6 +5,7 @@ import 'package:api_atlas/src/version.dart';
 import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
 
+import 'docs/benchmark.dart';
 import 'docs/check.dart';
 import 'docs/extract.dart';
 import 'docs/html.dart';
@@ -12,6 +13,7 @@ import 'docs/llms.dart';
 import 'docs/markdown.dart';
 
 const _commandsMarkdown = 'doc/commands.md';
+const _benchmarkResults = 'benchmark/results.json';
 
 Future<void> main(List<String> args) async {
   final parser = ArgParser()
@@ -39,11 +41,21 @@ Future<void> main(List<String> args) async {
   final committed = File(p.join(root, _commandsMarkdown));
 
   if (options.flag('check')) {
-    final problems = docsProblems(
-      reference,
-      committedMarkdown: committed.existsSync() ? committed.readAsStringSync() : null,
-      generatedMarkdown: markdown,
-    );
+    final results = parseBenchmark(read(_benchmarkResults));
+    final problems = [
+      ...docsProblems(
+        reference,
+        committedMarkdown: committed.existsSync() ? committed.readAsStringSync() : null,
+        generatedMarkdown: markdown,
+      ),
+      ...benchmarkProblems(results, {
+        for (final app in results.apps)
+          app.app: switch (File(p.join(root, 'benchmark', 'expected', '${app.app}.txt'))) {
+            final file when file.existsSync() => file.readAsStringSync(),
+            _ => null,
+          },
+      }),
+    ];
     if (problems.isEmpty) {
       stdout.writeln('Docs are up to date.');
     } else {
@@ -69,6 +81,7 @@ Future<void> main(List<String> args) async {
       reference: reference,
       readme: read('README.md'),
       actionYaml: read('action.yml'),
+      benchmarkResults: read(_benchmarkResults),
       version: packageVersion,
     ),
   );
