@@ -6,6 +6,8 @@
 - graphql_codegen: `client.query$GetUser()` and the other generated helpers, hooks and widgets send the operation they were generated for.
 - Supabase, Firestore and Cloud Functions calls are listed under the clients `supabase`, `firestore` and `functions`, with the table, document path or function name as the path (`collection('users').doc(id)` reads as `users/{id}`). `check` skips them and `export` lists them as comments.
 - ferry: documents are found when `output_dir` isn't `__generated__`, and files that only name a request class are scanned.
+- A request object built and returned by a factory (`static Req daily() => Req(query: ...)`) is reported where the factory is called, instead of inside the factory.
+- A Dio set up as `injected ?? Dio(BaseOptions(baseUrl: ...))` keeps the base URL of the fallback.
 - JSON Schemas for every `--json` output in `doc/schemas/`.
 - For coding agents: an `api_atlas` skill, plugin manifests, an MCP registry `server.json`, worked agent examples and a fuller `llms.txt`.
 - Benchmark: three GraphQL apps (graphql_flutter and ferry) added, seven public apps in all, with results on the docs site.

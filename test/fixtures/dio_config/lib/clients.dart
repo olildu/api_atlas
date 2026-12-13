@@ -18,3 +18,14 @@ Future<void> search(String query) => searchDio.get<void>('/search', queryParamet
 Future<void> archive(Dio dio, int id) => dio.fetch<void>(
   RequestOptions(path: '/items/$id/archive', method: 'POST', baseUrl: 'https://api.example.com'),
 );
+
+// A Dio that may be injected, with a fallback that names the base URL.
+class ReleasesClient {
+  ReleasesClient({Dio? dio}) {
+    _dio = dio ?? Dio(BaseOptions(baseUrl: 'https://api.github.com'));
+  }
+
+  late final Dio _dio;
+
+  Future<void> releases(String repo) => _dio.get<void>('/repos/$repo/releases');
+}

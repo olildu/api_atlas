@@ -17,6 +17,7 @@ class CallSite {
     this.ignored = false,
     this.inClosure = false,
     this.inLoop = false,
+    this.returned = false,
     this.enclosingClass,
   });
 
@@ -55,6 +56,9 @@ class CallSite {
   /// an iteration callback such as `forEach` or `map`.
   final bool inLoop;
 
+  /// The value [caller] returns, as in `static Req daily() => Req(...)`.
+  final bool returned;
+
   /// Id of the class a field initializer making this call belongs to. Only
   /// set when [caller] is null.
   final String? enclosingClass;
@@ -76,6 +80,7 @@ class CallSite {
     ignored: json['ignored'] == true,
     inClosure: json['inClosure'] == true,
     inLoop: json['inLoop'] == true,
+    returned: json['returned'] == true,
     enclosingClass: json['enclosingClass'] as String?,
   );
 
@@ -93,6 +98,7 @@ class CallSite {
     if (ignored) 'ignored': true,
     if (inClosure) 'inClosure': true,
     if (inLoop) 'inLoop': true,
+    if (returned) 'returned': true,
     'enclosingClass': ?enclosingClass,
   };
 }

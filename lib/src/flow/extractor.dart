@@ -374,6 +374,7 @@ class _Extractor extends RecursiveAstVisitor<void> {
       ignored: _ignoredLines.contains(location.lineNumber),
       inClosure: _inClosure(node),
       inLoop: _inLoop(node),
+      returned: _isReturned(node),
       enclosingClass: switch (_executable == null ? _enclosingClass(node) : null) {
         final owner? => _recordClass(owner),
         null => null,
@@ -474,6 +475,23 @@ bool _inClosure(AstNode node) {
     if (n is FunctionExpression) return true;
   }
   return false;
+}
+
+/// Whether [node] is the value the member being visited returns:
+/// `return f();` or `=> f()`, outside any closure.
+bool _isReturned(AstNode node) {
+  var child = node;
+  var parent = node.parent;
+  while (parent is ParenthesizedExpression || parent is AwaitExpression) {
+    child = parent!;
+    parent = child.parent;
+  }
+  final returned = switch (parent) {
+    ReturnStatement(:final expression) => expression == child,
+    ExpressionFunctionBody(:final expression) => expression == child,
+    _ => false,
+  };
+  return returned && !_inClosure(node);
 }
 
 /// Whether [node] runs once per element of a collection: it is in the body

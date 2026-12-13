@@ -126,7 +126,9 @@ class Solver {
         } else if (request.requestObject case final object?) {
           if (operation.confidence == Confidence.heuristic) continue;
           resolvedObjects.add(object);
-          add(operation);
+          for (final (at, via) in _factoryCalls(site)) {
+            add(at == null ? operation : _movedTo(operation, at, via, relative(at.file)));
+          }
         } else {
           add(operation);
         }
@@ -137,6 +139,38 @@ class Solver {
     }
     return byKey.values.toList()..sort(_byPathThenMethod);
   }
+
+  /// Where a request object built at [site] is reported. An object a factory
+  /// builds and returns, as in `static Req daily() => Req(query: ...)`, is
+  /// reported where the factory is called, following factories that return
+  /// what other factories built. Null stands for [site] itself, kept when the
+  /// workspace never calls the factory. Each place comes with the factories
+  /// in between, the one called there first.
+  List<(CallSite?, List<String>)> _factoryCalls(CallSite site, [Set<String> seen = const {}]) {
+    final factory = site.caller;
+    if (!site.returned || factory == null || seen.contains(factory)) return const [(null, [])];
+    final calls = _calls.where((c) => c.callee == factory && !c.ignored);
+    if (calls.isEmpty) return const [(null, [])];
+    return [
+      for (final call in calls)
+        for (final (at, via) in _factoryCalls(call, {...seen, factory})) (at ?? call, [...via, call.calleeName]),
+    ];
+  }
+
+  Operation _movedTo(Operation operation, CallSite at, List<String> via, String file) => Operation(
+    method: operation.method,
+    path: operation.path,
+    baseUrl: operation.baseUrl,
+    client: operation.client,
+    location: SourceLocation(file, at.line, at.column),
+    enclosing: at.callerName,
+    via: [...via, ...operation.via],
+    confidence: operation.confidence,
+    expression: operation.expression,
+    fields: operation.fields,
+    document: operation.document,
+    query: operation.query,
+  );
 
   /// Alternatives that differ only in base URL are one call. Keep the one that
   /// names a host, and the secure scheme when a helper picks either.
@@ -195,8 +229,14 @@ class Solver {
           endpoint: base,
         );
       }
-      final knownBase = base != null && base.parts.any((p) => p is Text);
-      final fullUrl = !knownBase || _isAbsolute(url) ? url : base + url;
+      // A client set up as `injected ?? Dio(BaseOptions(baseUrl: ...))` has
+      // a known base URL in one of its alternatives.
+      final fullUrl = base == null || _isAbsolute(url)
+          ? url
+          : Template.oneOf([
+              for (final alternative in base.alternatives())
+                alternative.parts.any((p) => p is Text) ? alternative + url : url,
+            ]);
       if (env[graphqlKey] case final query? when _sendsGraphql(query, fullUrl)) {
         return _Request(
           url: query,

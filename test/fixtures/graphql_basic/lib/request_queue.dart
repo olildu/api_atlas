@@ -33,3 +33,30 @@ class LikesSync {
 }
 
 const _like = r'mutation like($id: ID!) { like(id: $id) { id } }';
+
+// Requests built by factories that fix the document, sent where the
+// factory is called.
+class Requests {
+  static QueuedRequest viewer() {
+    return QueuedRequest(document: r'query viewer { viewer { id } }');
+  }
+
+  static QueuedRequest settings() => QueuedRequest(
+        document: r'query settings { settings { theme } }',
+      );
+}
+
+class ProfileSync {
+  ProfileSync(this._sender);
+
+  final RequestSender _sender;
+
+  Future<void> refresh() {
+    final request = Requests.viewer();
+    return _sender.send(request);
+  }
+
+  Future<void> loadSettings() => _sender.send(
+        Requests.settings(),
+      );
+}
