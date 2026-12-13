@@ -20,6 +20,7 @@ Lists every backend call a Flutter or Dart app makes, by reading its source.
 |---|---|
 | `--version` | Print the version. |
 | `-v, --verbose` | Show stack traces for internal errors. |
+| `--no-cache` | Scan from scratch, without reading or saving cached scans. |
 
 <a id="cmd-list"></a>
 

@@ -136,7 +136,7 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     ),
     call: (args) async {
       final path = requireString(args, 'path');
-      final base = await scanAtRef(path, requireString(args, 'base_ref'));
+      final base = await scanAtRef(path, requireString(args, 'base_ref'), cache: projects.disk);
       return renderDiffText(InventoryDiff.between(base, await projects.inventory(path)));
     },
   ),

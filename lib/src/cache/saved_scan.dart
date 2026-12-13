@@ -11,7 +11,7 @@ import '../workspace/workspace.dart';
 import 'scan_cache.dart';
 
 /// Bumped when what is saved changes shape, so older entries are ignored.
-const _format = 1;
+const cacheFormat = 1;
 
 /// A finished scan of one workspace, saved in a [ScanCache].
 ///
@@ -187,14 +187,16 @@ String digest(String text) => md5.convert(utf8.encode(text)).toString();
 /// Everything besides the source files that a scan depends on, as text.
 String scanKey(ScanCache cache, Workspace workspace, {required String sdk}) {
   final lines = [
-    'api_atlas ${cache.version} format $_format',
+    'api_atlas ${cache.version} format $cacheFormat',
     'root ${workspace.root}',
     for (final pkg in workspace.packages) 'package ${pkg.name} ${pkg.root} ${pkg.packagesFile ?? ''}',
-    'sdk $sdk ${_read(p.join(sdk, 'version'))?.trim()}',
-    for (final file in settingsFiles(workspace)) 'file $file ${_settingsHash(file)}',
+    sdkLine(sdk),
+    for (final file in settingsFiles(workspace)) 'file $file ${settingsHash(file)}',
   ];
   return lines.join('\n');
 }
+
+String sdkLine(String sdk) => 'sdk $sdk ${_read(p.join(sdk, 'version'))?.trim()}';
 
 /// Files outside `lib/` that can change what a scan finds: api_atlas.yaml,
 /// and each package's pubspec, lock file, package config and analysis
@@ -222,7 +224,8 @@ String? _nearest(String dir, String name) {
   }
 }
 
-String _settingsHash(String file) {
+/// The content hash of a settings file, or `missing`.
+String settingsHash(String file) {
   final text = _read(file);
   if (text == null) return 'missing';
   // `pub get` rewrites the package config's timestamp even when nothing

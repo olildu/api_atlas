@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:api_atlas/api_atlas.dart';
 import 'package:api_atlas/src/cache/scan_cache.dart';
+import 'package:api_atlas/src/diff/base_ref.dart';
+import 'package:api_atlas/src/mcp/projects.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -250,6 +252,66 @@ void main() {
     });
   });
 
+  group('callers', () {
+    Future<ProcessResult> cli(List<String> args, {Map<String, String> env = const {}}) => Process.run(
+      Platform.resolvedExecutable,
+      ['bin/api_atlas.dart', ...args],
+      environment: {'API_ATLAS_CACHE': p.join(temp.path, 'home'), ...env},
+    );
+    List<String> saved() {
+      final dir = Directory(p.join(temp.path, 'home', 'scans'));
+      return dir.existsSync() ? [for (final f in dir.listSync()) p.basename(f.path)] : [];
+    }
+
+    test('the CLI saves scans, unless told not to', () async {
+      final app = await copyOf('http_direct');
+      expect((await cli(['--no-cache', 'list', app])).exitCode, 0);
+      expect((await cli(['list', app], env: {'API_ATLAS_NO_CACHE': '1'})).exitCode, 0);
+      expect(saved(), isEmpty);
+      final result = await cli(['list', '--json', app]);
+      expect(result.exitCode, 0);
+      expect(saved(), contains(startsWith('scan-')));
+      final again = await cli(['list', '--json', app]);
+      expect(
+        _json(Inventory.fromJson(jsonDecode(again.stdout as String) as Map<String, Object?>)),
+        _json(Inventory.fromJson(jsonDecode(result.stdout as String) as Map<String, Object?>)),
+      );
+    });
+
+    test('a base ref scan is read back without a checkout', () async {
+      final repo = await copyOf('http_direct');
+      File(p.join(repo, '.gitignore')).writeAsStringSync('.dart_tool/\npubspec.lock\n');
+      await _git(repo, ['init', '--quiet']);
+      await _git(repo, ['add', '.']);
+      await _git(repo, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'base']);
+
+      var progress = 0;
+      final first = await scanAtRef(repo, 'HEAD', cache: ScanCache(cacheDir), onProgress: (_) => progress++);
+      expect(progress, greaterThan(0));
+      progress = 0;
+      final second = await scanAtRef(repo, 'HEAD', cache: ScanCache(cacheDir), onProgress: (_) => progress++);
+      expect(progress, 0);
+      expect(second.root, first.root);
+      expect(_json(second), _json(first));
+
+      // A new commit is a new key.
+      File(p.join(repo, 'lib', 'extra.dart')).writeAsStringSync('void extra() {}\n');
+      await _git(repo, ['add', '.']);
+      await _git(repo, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'more']);
+      await scanAtRef(repo, 'HEAD', cache: ScanCache(cacheDir), onProgress: (_) => progress++);
+      expect(progress, greaterThan(0));
+    });
+
+    test('the MCP server reads saved scans on a cold start', () async {
+      final app = await copyOf('http_direct');
+      final first = await ProjectCache(disk: ScanCache(cacheDir)).inventory(app);
+      expect(first.stats.filesCached, 0);
+      final restarted = await ProjectCache(disk: ScanCache(cacheDir)).inventory(app);
+      expect(restarted.stats.filesCached, restarted.stats.filesResolved);
+      expect(_json(restarted), _json(first));
+    });
+  });
+
   test('keeps the cache under its size limit, dropping the oldest entries', () async {
     final first = await copyOf('http_direct');
     final second = await copyOf('dio');
@@ -312,6 +374,11 @@ List<File> _entries(String cacheDir) {
     for (final entity in dir.listSync())
       if (entity is File && p.basename(entity.path).startsWith('scan-')) entity,
   ];
+}
+
+Future<void> _git(String dir, List<String> args) async {
+  final result = await Process.run('git', args, workingDirectory: dir);
+  if (result.exitCode != 0) fail('git ${args.join(' ')} failed: ${result.stderr}');
 }
 
 Future<void> _pubGet(String dir) async {

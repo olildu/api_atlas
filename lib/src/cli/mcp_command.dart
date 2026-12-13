@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import '../cache/scan_cache.dart';
 import '../mcp/projects.dart';
 import '../mcp/server.dart';
 import '../mcp/tools.dart';
@@ -51,7 +52,7 @@ GET  https://api.example.com/v1/orders/{id}  lib/orders_api.dart:18  via ApiClie
 
   @override
   Future<int> run() async {
-    final projects = ProjectCache();
+    final projects = ProjectCache(disk: globalResults!.flag('no-cache') ? null : ScanCache.standard());
     final server = McpServer(atlasTools(projects));
     await server.serve(stdin.transform(utf8.decoder).transform(const LineSplitter()), stdout);
     return 0;

@@ -67,7 +67,7 @@ void main() {
     expect(options('export'), ['format', 'output']);
     expect(options('screens'), ['json', 'output']);
     expect(options('lint'), ['json', 'output', 'fail-on']);
-    expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose']);
+    expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose', 'no-cache']);
 
     final check = reference.commands.firstWhere((c) => c.name == 'check');
     expect(check.usage, 'api_atlas check [path] (--openapi <file> | --graphql-schema <file>)');

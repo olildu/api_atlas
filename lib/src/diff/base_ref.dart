@@ -2,9 +2,12 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../cache/saved_scan.dart';
+import '../cache/scan_cache.dart';
 import '../inventory/inventory.dart';
 import '../scan.dart';
 import '../workspace/loader.dart';
+import '../workspace/sdk.dart';
 import '../workspace/workspace.dart';
 
 /// Scans the project at [path] as it was at git [ref].
@@ -13,16 +16,54 @@ import '../workspace/workspace.dart';
 /// with the current checkout's `package_config.json` files, copied in, so
 /// nothing runs `pub get`; a dependency that changed between the two refs is
 /// analyzed at its current version.
-Future<Inventory> scanAtRef(String path, String ref, {void Function(String status)? onProgress}) async {
+///
+/// With a [cache], the scan of a commit is saved, keyed by the commit, the
+/// copied package configs and the SDK, and read back without a checkout.
+Future<Inventory> scanAtRef(
+  String path,
+  String ref, {
+  void Function(String status)? onProgress,
+  ScanCache? cache,
+}) async {
   final root = p.normalize(p.absolute(path));
   final gitRoot = Directory((await _git(root, ['rev-parse', '--show-toplevel'])).trim()).resolveSymbolicLinksSync();
   final commit = (await _git(root, ['rev-parse', '--verify', '--quiet', '$ref^{commit}'], what: 'resolve $ref')).trim();
+  final configs = await _packageConfigs(gitRoot);
+  final key = cache == null ? null : await _savedKey(cache, root, gitRoot, commit, configs);
+  final name = key == null ? null : 'ref-${digest(key)}';
+  if (name != null) {
+    final json = cache!.read(name);
+    if (json != null && json['key'] == key) {
+      try {
+        final saved = Inventory.fromJson(json['inventory'] as Map<String, Object?>);
+        return Inventory(root: root, operations: saved.operations, stats: saved.stats);
+      } catch (_) {
+        // A damaged entry: scanned again and written over.
+      }
+    }
+  }
+  final inventory = await _scanCommit(root, gitRoot, commit, ref, configs, onProgress);
+  if (name != null) cache!.write(name, {'key': key, 'inventory': inventory.toJson()});
+  return inventory;
+}
 
+Future<Inventory> _scanCommit(
+  String root,
+  String gitRoot,
+  String commit,
+  String ref,
+  List<String> configs,
+  void Function(String status)? onProgress,
+) async {
   final temp = await Directory.systemTemp.createTemp('api_atlas_');
   final tree = p.join(temp.path, 'tree');
   try {
     await _git(gitRoot, ['worktree', 'add', '--detach', '--quiet', tree, commit], what: 'check out $ref');
-    await _copyPackageConfigs(from: gitRoot, to: tree);
+    for (final config in configs) {
+      final target = File(p.join(tree, config));
+      await target.parent.create(recursive: true);
+      await File(p.join(gitRoot, config)).copy(target.path);
+    }
     // git reports the real path; on macOS the temp folder alone is a symlink.
     final relative = p.relative(Directory(root).resolveSymbolicLinksSync(), from: gitRoot);
     final baseRoot = p.normalize(p.join(tree, relative));
@@ -39,24 +80,39 @@ Future<Inventory> scanAtRef(String path, String ref, {void Function(String statu
 
 const _noStats = ScanStats(files: 0, filesResolved: 0, rounds: 0, wrappers: 0, elapsed: Duration.zero);
 
-/// Copies every `.dart_tool/package_config.json` (and `package_graph.json`)
-/// in the checkout to the same place in the worktree. Path dependencies are
-/// stored relative to the file, so they point into the worktree.
-Future<void> _copyPackageConfigs({required String from, required String to}) async {
-  final found = await _git(from, ['ls-files', '--cached', '--others', '--exclude-standard', '*pubspec.yaml']);
+/// Every `.dart_tool/package_config.json` (and `package_graph.json`) in the
+/// checkout, relative to [gitRoot]. They are copied to the same place in the
+/// worktree; path dependencies are stored relative to the file, so they
+/// point into the worktree.
+Future<List<String>> _packageConfigs(String gitRoot) async {
+  final found = await _git(gitRoot, ['ls-files', '--cached', '--others', '--exclude-standard', '*pubspec.yaml']);
   final packageDirs = {
     for (final line in found.split('\n'))
       if (line.trim().isNotEmpty) p.dirname(line.trim()),
   };
-  for (final dir in packageDirs) {
-    for (final name in ['package_config.json', 'package_graph.json']) {
-      final source = File(p.join(from, dir, '.dart_tool', name));
-      if (!source.existsSync()) continue;
-      final target = File(p.join(to, dir, '.dart_tool', name));
-      await target.parent.create(recursive: true);
-      await source.copy(target.path);
-    }
+  return [
+    for (final dir in packageDirs)
+      for (final name in ['package_config.json', 'package_graph.json'])
+        if (File(p.join(gitRoot, dir, '.dart_tool', name)).existsSync()) p.join(dir, '.dart_tool', name),
+  ]..sort();
+}
+
+/// What the scan of [commit] depends on besides the commit itself: the
+/// package configs copied in and the SDK. Null when the current checkout
+/// can't be loaded to find the SDK; the scan is then not saved.
+Future<String?> _savedKey(ScanCache cache, String root, String gitRoot, String commit, List<String> configs) async {
+  final String sdk;
+  try {
+    sdk = findSdk(await loadWorkspace(root));
+  } on WorkspaceException {
+    return null;
   }
+  return [
+    'api_atlas ${cache.version} format $cacheFormat',
+    'commit $commit ${p.relative(Directory(root).resolveSymbolicLinksSync(), from: gitRoot)}',
+    sdkLine(sdk),
+    for (final config in configs) 'file $config ${settingsHash(p.join(gitRoot, config))}',
+  ].join('\n');
 }
 
 Future<String> _git(String dir, List<String> args, {String? what}) async {
