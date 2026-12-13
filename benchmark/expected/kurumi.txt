@@ -1,0 +1,135 @@
+# Ground truth: backend request sites in subrotokumar/kurumi (commit db46a82), lib/ only.
+# Format: METHOD /path/template  lib/file.dart:LINE  [# note]; GraphQL as TYPE name  lib/file.dart:LINE.
+# GraphQL goes through ferry. The documents, generated request classes (G<Name>Req) and initClient() live in
+# the sibling package subrotokumar/anilist (commit 723c504), a path dependency at ../anilist: .graphql files
+# in lib/src/graphql/, generated code in lib/src/graphql/generated/ (committed). Clients are built in
+# kurumi (provider/init.dart, provider/client.provider.dart, functions/helper.functions.dart,
+# login/functions/app_login.function.dart) or by anilist's initClient(), all over
+# HttpLink('https://graphql.anilist.co').
+# Sites are client.request(G...Req) calls and ferry_flutter Operation(operationRequest: ...) widgets,
+# labelled at the .request( or Operation( line. _MediaListBuilderWidgetState.plusEpisode sends the
+# GMediaListCollectionReq it is given, so its callers are the sites. Wrappers (not operations): plusEpisode,
+# saveImageToGallery and shareImage (core/utils/utils.functions.dart, Dio().download of a runtime URL). Request objects only used for client.cache.readQuery /
+# writeQuery (voice_artist.dart:36, character_detail_screen.dart:620, anilist_tracking.widget.dart:522,
+# header.widget.dart:360) are not requests.
+
+
+# lib/src/features/airing_schedule/schedule_screen.dart
+QUERY AiringScheduleQuery  lib/src/features/airing_schedule/schedule_screen.dart:178
+
+# lib/src/features/anilist_tracking/anilist_tracking.widget.dart
+MUTATION DeleteMediaListEntry  lib/src/features/anilist_tracking/anilist_tracking.widget.dart:79  # deleteReq
+QUERY MediaDetailQuery  lib/src/features/anilist_tracking/anilist_tracking.widget.dart:87
+MUTATION MediaListEntryMutation  lib/src/features/anilist_tracking/anilist_tracking.widget.dart:515
+QUERY MediaListCollection  lib/src/features/anilist_tracking/anilist_tracking.widget.dart:618
+
+# lib/src/features/anime/section_widget/media_list_builder.widget.dart
+MUTATION MediaListEntryMutation  lib/src/features/anime/section_widget/media_list_builder.widget.dart:53
+QUERY MediaListCollection  lib/src/features/anime/section_widget/media_list_builder.widget.dart:544  # via plusEpisode
+QUERY MediaListCollection  lib/src/features/anime/section_widget/media_list_builder.widget.dart:590  # via plusEpisode
+QUERY MediaListCollection  lib/src/features/anime/section_widget/media_list_builder.widget.dart:87
+QUERY MediaListCollection  lib/src/features/anime/section_widget/media_list_builder.widget.dart:89
+
+# lib/src/features/character_detail/character_detail_screen.dart
+QUERY CharacterDetailQuery  lib/src/features/character_detail/character_detail_screen.dart:32
+MUTATION ToggleFavourite  lib/src/features/character_detail/character_detail_screen.dart:618
+
+# lib/src/features/discover/widgets/banner.widget.dart
+QUERY DiscoverMedia  lib/src/features/discover/widgets/banner.widget.dart:33
+
+# lib/src/features/discover/widgets/popular_media.widget.dart
+QUERY DiscoverMedia  lib/src/features/discover/widgets/popular_media.widget.dart:37
+
+# lib/src/features/discover/widgets/review_section.widget.dart
+QUERY ReviewQuery  lib/src/features/discover/widgets/review_section.widget.dart:29
+
+# lib/src/features/discover/widgets/top_100_media.widget.dart
+QUERY DiscoverMedia  lib/src/features/discover/widgets/top_100_media.widget.dart:50
+
+# lib/src/features/discover/widgets/trending_media.widget.dart
+QUERY DiscoverMedia  lib/src/features/discover/widgets/trending_media.widget.dart:26
+
+# lib/src/features/discover/widgets/upcoming_season_anime.dart
+QUERY DiscoverMedia  lib/src/features/discover/widgets/upcoming_season_anime.dart:75  # reqAnime or reqManga, both GDiscoverMediaReq
+
+# lib/src/features/favourite/widgets/fav_anime_tab.dart
+QUERY FavAnimeQuery  lib/src/features/favourite/widgets/fav_anime_tab.dart:22
+QUERY FavAnimeQuery  lib/src/features/favourite/widgets/fav_anime_tab.dart:104  # newReq
+
+# lib/src/features/favourite/widgets/fav_character_tab.dart
+QUERY FavCharacterQuery  lib/src/features/favourite/widgets/fav_character_tab.dart:21
+QUERY FavCharacterQuery  lib/src/features/favourite/widgets/fav_character_tab.dart:100  # newReq
+
+# lib/src/features/favourite/widgets/fav_manga_tab.dart
+QUERY FavMangaQuery  lib/src/features/favourite/widgets/fav_manga_tab.dart:24
+QUERY FavMangaQuery  lib/src/features/favourite/widgets/fav_manga_tab.dart:105  # newReq
+
+# lib/src/features/home/homepage.dart
+QUERY Profile  lib/src/features/home/homepage.dart:142
+QUERY NotificationsQuery  lib/src/features/home/homepage.dart:145
+
+# lib/src/features/login/functions/app_login.function.dart
+QUERY UserID  lib/src/features/login/functions/app_login.function.dart:31
+
+# lib/src/features/new_media_description/new_media_screen.dart
+QUERY MediaDetailQuery  lib/src/features/new_media_description/new_media_screen.dart:60
+QUERY MediaDetailQuery  lib/src/features/new_media_description/new_media_screen.dart:71
+
+# lib/src/features/new_media_description/widget_section/header.widget.dart
+MUTATION ToggleFavourite  lib/src/features/new_media_description/widget_section/header.widget.dart:350  # either branch of a conditional
+
+# lib/src/features/notifications/notification_screen.dart
+QUERY NotificationsQuery  lib/src/features/notifications/notification_screen.dart:86
+
+# lib/src/features/other_search/other_search.dart
+QUERY CharacterSearchQuery  lib/src/features/other_search/other_search.dart:113
+QUERY StaffSearchQuery  lib/src/features/other_search/other_search.dart:192
+
+# lib/src/features/post/function/like_toggle.dart
+MUTATION ActivityLikeToggleMutation  lib/src/features/post/function/like_toggle.dart:10
+
+# lib/src/features/post/post_detail_screen.dart
+QUERY ActivityRepliesQuery  lib/src/features/post/post_detail_screen.dart:295
+
+# lib/src/features/post/post_screen.dart
+QUERY ActivitiesQuery  lib/src/features/post/post_screen.dart:180  # refresh
+QUERY ActivitiesQuery  lib/src/features/post/post_screen.dart:182
+
+# lib/src/features/profile/profile_page.dart
+QUERY Profile  lib/src/features/profile/profile_page.dart:57
+
+# lib/src/features/reviews/review_by_id_screen.dart
+QUERY GetReviewById  lib/src/features/reviews/review_by_id_screen.dart:19
+
+# lib/src/features/search_media/search_media_page.dart
+QUERY SearchAnimeQuery  lib/src/features/search_media/search_media_page.dart:202
+
+# lib/src/features/search_media/studio_selector_page.dart
+QUERY SearchstudiosQuery  lib/src/features/search_media/studio_selector_page.dart:43
+
+# lib/src/features/three_x_three/three_x_three_screen.dart
+QUERY SearchAnimeQuery  lib/src/features/three_x_three/three_x_three_screen.dart:337
+
+# lib/src/features/va/voice_artist.dart
+MUTATION ToggleFavourite  lib/src/features/va/voice_artist.dart:34
+QUERY StaffQuery  lib/src/features/va/voice_artist.dart:56
+
+# lib/src/functions/helper.functions.dart
+QUERY MediaListCollection  lib/src/functions/helper.functions.dart:42
+
+# lib/src/provider/init.dart
+QUERY UserID  lib/src/provider/init.dart:63
+
+# REST and other hosts
+GET https://myanimelist.net/rss/news.xml  lib/src/features/news/provider/news_provider.dart:12  # external, package:http
+GET https://api.jikan.moe/v4/anime/{malId}/full  lib/src/features/new_media_description/provider/theme_provider.dart:7  # external
+POST https://anilist.co/api/v2/oauth/token  lib/src/features/login/functions/oauth.function.dart:22  # external
+GET https://api.trace.moe/search  lib/src/provider/image_trace.provider.dart:217  # external, ?url=
+GET https://api.trace.moe/search  lib/src/provider/image_trace.provider.dart:234  # external, image bytes as body
+GET ?  lib/src/core/utils/anilist_markdown.dart:1270  # via saveImageToGallery: Dio().download(node.url)
+GET ?  lib/src/core/utils/anilist_markdown.dart:1278  # via shareImage: Dio().download(node.url)
+
+# Excluded sites
+# - launchUrl/launchUrlString links (settings, markdown, webview, voice_artist) open in a browser.
+# - The anilist.co/api/v2/oauth/authorize URL in oauth.function.dart is opened by FlutterWebAuth2, not sent by the app.
+# - character_screen.dart:54-60 is commented out.

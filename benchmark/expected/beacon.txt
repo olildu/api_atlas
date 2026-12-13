@@ -1,0 +1,54 @@
+# Ground truth: backend request sites in CCExtractor/beacon (commit cf76f80), lib/ only.
+# Format: METHOD /path/template  lib/file.dart:LINE  [# note]; GraphQL as TYPE name  lib/file.dart:LINE.
+# GraphQL goes through graphql_flutter GraphQLClients built in GraphQLConfig (config/graphql_config.dart):
+#   clientToQuery() and authClient() over HttpLink(EnvironmentConfig.httpEndpoint ?? .../graphql), and
+#   graphQlClient() splitting subscriptions to a WebSocketLink. locator.dart hands them to the Remote*Api classes.
+# Documents come from AuthQueries/BeaconQueries/GroupQueries methods that return interpolated strings, passed
+#   through gql(). Most are anonymous, so the name is the top-level field. Several query documents are sent
+#   with client.mutate(); the type is the one the document declares.
+# Labelled at the line of the .query/.mutate/.subscribe call.
+
+# lib/data/datasource/remote/remote_auth_api.dart
+QUERY me  lib/data/datasource/remote/remote_auth_api.dart:37  # fetchUserInfo, via mutate
+MUTATION register  lib/data/datasource/remote/remote_auth_api.dart:68
+MUTATION oAuth  lib/data/datasource/remote/remote_auth_api.dart:99
+MUTATION login  lib/data/datasource/remote/remote_auth_api.dart:152
+MUTATION sendVerificationCode  lib/data/datasource/remote/remote_auth_api.dart:206
+MUTATION completeVerification  lib/data/datasource/remote/remote_auth_api.dart:226
+
+# lib/data/datasource/remote/remote_group_api.dart
+QUERY beacons  lib/data/datasource/remote/remote_group_api.dart:56  # fetchHikes
+MUTATION createBeacon  lib/data/datasource/remote/remote_group_api.dart:84
+MUTATION joinBeacon  lib/data/datasource/remote/remote_group_api.dart:106
+QUERY nearbyBeacons  lib/data/datasource/remote/remote_group_api.dart:129  # via mutate
+QUERY filterBeacons  lib/data/datasource/remote/remote_group_api.dart:159  # via mutate
+MUTATION deleteBeacon  lib/data/datasource/remote/remote_group_api.dart:183
+MUTATION rescheduleHike  lib/data/datasource/remote/remote_group_api.dart:204
+MUTATION removeMember  lib/data/datasource/remote/remote_group_api.dart:224
+
+# lib/data/datasource/remote/remote_hike_api.dart
+QUERY beacon  lib/data/datasource/remote/remote_hike_api.dart:33  # fetchBeaconDetail, via mutate
+MUTATION updateBeaconLocation  lib/data/datasource/remote/remote_hike_api.dart:50
+MUTATION updateUserLocation  lib/data/datasource/remote/remote_hike_api.dart:70  # changeUserLocation
+MUTATION createLandmark  lib/data/datasource/remote/remote_hike_api.dart:92
+SUBSCRIPTION StreamLocationUpdate  lib/data/datasource/remote/remote_hike_api.dart:118  # locationUpdateGQL
+SUBSCRIPTION StreamNewlyJoinedBeacons  lib/data/datasource/remote/remote_hike_api.dart:148  # joinleaveBeaconSubGql
+MUTATION sos  lib/data/datasource/remote/remote_hike_api.dart:169
+
+# lib/data/datasource/remote/remote_home_api.dart
+QUERY groups  lib/data/datasource/remote/remote_home_api.dart:55  # fetchUserGroups
+QUERY group  lib/data/datasource/remote/remote_home_api.dart:81  # groupDetail, via mutate
+MUTATION createGroup  lib/data/datasource/remote/remote_home_api.dart:100
+MUTATION joinGroup  lib/data/datasource/remote/remote_home_api.dart:122
+SUBSCRIPTION groupUpdate  lib/data/datasource/remote/remote_home_api.dart:156  # groupUpdateSubGql
+MUTATION changeShortcode  lib/data/datasource/remote/remote_home_api.dart:187
+
+# Reverse geocoding over package:http
+POST https://geocode.maps.co/reverse  lib/presentation/hike/cubit/location_cubit/location_cubit.dart:567  # external
+POST https://geocode.maps.co/reverse  lib/presentation/hike/cubit/panel_cubit/panel_cubit.dart:99  # external
+
+# Excluded sites
+# - hike_screen_widget.dart:27 builds a https://beacon.aadibajpai.com/?shortcode= link that is only shared.
+# - Query builders that nothing sends: AuthQueries.loginAsGuest, loginUsingID; BeaconQueries.changeLeader,
+#   addLandmark, addRoute, beaconLocationSubGql, beaconJoinedSubGql, beaconUpdateSubGql;
+#   GroupQueries.groupJoinedSubGql.

@@ -1,0 +1,56 @@
+# Ground truth: backend request sites in GouravShDev/codersgym (commit 712be90), lib/ only.
+# Format: METHOD /path/template  lib/file.dart:LINE  [# note]; GraphQL as TYPE name  lib/file.dart:LINE.
+# LeetcodeApi (core/api/leetcode_api.dart) sends everything:
+# - GraphQL through a graphql_flutter GraphQLClient over HttpLink(ApiUrls.leetcodeGraphql =
+#   https://leetcode.com/graphql), built in its constructor. Each public method takes a LeetCodeRequests object
+#   from a static factory in leetcode_requests.dart (operationName, variables and the document as `query`) and
+#   passes it to the wrapper _executeGraphQLQuery, which calls client.query(QueryOptions(document:
+#   gql(request.query))). Labelled where each method calls the wrapper. dailyCheckin is a mutation document
+#   sent with query(); the type is the one the document declares. Four factories (getDiscussionArticleDetail,
+#   getDiscussionTags, getArticleComments, getArticleReplies) have no declared return type.
+# - REST through _executeApiRequest -> NetworkService.execute -> DioNetworkService (Dio.request), with
+#   'leetcodeNetworkService' (baseUrl https://leetcode.com) or 'dynamicBaseUrlNetworkService' (baseUrl '').
+#   Labelled where each method calls _executeApiRequest.
+
+# lib/core/api/leetcode_api.dart
+QUERY questionOfToday  lib/core/api/leetcode_api.dart:46  # getDailyQuestion
+QUERY questionData  lib/core/api/leetcode_api.dart:51  # getQuestionContent
+QUERY getUserProfile  lib/core/api/leetcode_api.dart:56  # getUserProfileRequest
+QUERY globalData  lib/core/api/leetcode_api.dart:64  # getGlobalData
+QUERY userContestRankingInfo  lib/core/api/leetcode_api.dart:69  # getUserContestRankingInfo
+QUERY userProfileCalendar  lib/core/api/leetcode_api.dart:74  # getUserProfileCalendar
+QUERY problemsetQuestionList  lib/core/api/leetcode_api.dart:89  # getAllQuestionsRequest
+QUERY topTwoContests  lib/core/api/leetcode_api.dart:94  # getUpcomingContests
+QUERY SimilarQuestions  lib/core/api/leetcode_api.dart:99  # getSimilarQuestion
+QUERY hasOfficialSolution  lib/core/api/leetcode_api.dart:104
+QUERY officialSolution  lib/core/api/leetcode_api.dart:109  # getOfficialSolution
+QUERY singleQuestionTopicTags  lib/core/api/leetcode_api.dart:114  # getQuestionTags
+QUERY questionHints  lib/core/api/leetcode_api.dart:119  # getQuestionHints
+QUERY communitySolutions  lib/core/api/leetcode_api.dart:139  # getCommunitySolutions
+QUERY discussPostItems  lib/core/api/leetcode_api.dart:156  # getDiscussionArticles
+QUERY discussPostDetail  lib/core/api/leetcode_api.dart:162  # getDiscussionArticleDetail
+QUERY discussFollowedTopics  lib/core/api/leetcode_api.dart:167  # getDiscussionTags
+QUERY communitySolution  lib/core/api/leetcode_api.dart:172  # getCommunitySolutionDetails
+QUERY ugcArticleSolutionTags  lib/core/api/leetcode_api.dart:179  # getCommunitySolutiongsTags
+QUERY currentTimestamp  lib/core/api/leetcode_api.dart:184  # getCurrentTimestamp
+QUERY favoriteQuestionList  lib/core/api/leetcode_api.dart:201  # getFavoriteQuesionsRequest
+QUERY myFavoriteList  lib/core/api/leetcode_api.dart:206  # getMyFavoriteList
+QUERY favoriteUserQuestionProgressV2  lib/core/api/leetcode_api.dart:214  # getProblemListProgess
+MUTATION dailyCheckin  lib/core/api/leetcode_api.dart:219
+QUERY questionDiscussComments  lib/core/api/leetcode_api.dart:234  # getArticleComments
+QUERY commentReplies  lib/core/api/leetcode_api.dart:243  # getArticleReplies
+POST /problems/{questionTitleSlug}/submit/  lib/core/api/leetcode_api.dart:341  # runCode, submitCode true
+POST /problems/{questionTitleSlug}/interpret_solution/  lib/core/api/leetcode_api.dart:341  # runCode, submitCode false
+GET /submissions/detail/{submissionId}/check/  lib/core/api/leetcode_api.dart:359  # checkSubmission
+POST https://lsp-{lang}.leetcode.com/format  lib/core/api/leetcode_api.dart:372  # external; formatCode, LeetcodeConstants.leetcodeFormatUrl.replaceFirst('{lang}', ...), dynamic base URL ''
+
+# lib/core/services/github_updater.dart
+GET https://api.github.com/repos/{username}/{repoName}/releases  lib/core/services/github_updater.dart:51  # external; own Dio(BaseOptions(baseUrl: _githubApiBaseUrl))
+
+# Excluded sites
+# - online_user_count_cubit.dart:22 opens a WebSocket (WebSocketChannel.connect).
+# - LeetcodeConstants.leetcodeLoginUrl / leetcodePostLoginUrl are loaded in an in-app WebView for login
+#   (leetcode_web_page.dart), app_webview.dart loads arbitrary pages; launchUrl links in setting_page.dart and
+#   the markdown widgets open in a browser.
+# - app_file_downloader_bloc.dart only parses the download URL; the FlutterDownloader.enqueue call is commented out.
+# - LeetCodeRequests.generalDiscussionRequest and generalDiscussionItemRequest are never sent.
