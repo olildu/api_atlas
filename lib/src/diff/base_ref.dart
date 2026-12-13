@@ -73,7 +73,13 @@ Future<Inventory> _scanCommit(
     final inventory = await scan(await loadWorkspace(baseRoot), onProgress: onProgress);
     return Inventory(root: root, operations: inventory.operations, stats: inventory.stats);
   } finally {
-    await Process.run('git', ['worktree', 'remove', '--force', tree], workingDirectory: gitRoot);
+    await Process.run(
+      'git',
+      ['worktree', 'remove', '--force', tree],
+      workingDirectory: gitRoot,
+      environment: _gitEnvironment(),
+      includeParentEnvironment: false,
+    );
     await temp.delete(recursive: true);
   }
 }
@@ -118,7 +124,13 @@ Future<String?> _savedKey(ScanCache cache, String root, String gitRoot, String c
 Future<String> _git(String dir, List<String> args, {String? what}) async {
   final ProcessResult result;
   try {
-    result = await Process.run('git', args, workingDirectory: dir);
+    result = await Process.run(
+      'git',
+      args,
+      workingDirectory: dir,
+      environment: _gitEnvironment(),
+      includeParentEnvironment: false,
+    );
   } on ProcessException {
     throw WorkspaceException('git is not installed or not on PATH. `api_atlas diff` needs it.');
   }
@@ -132,3 +144,13 @@ Future<String> _git(String dir, List<String> args, {String? what}) async {
   }
   return '${result.stdout}';
 }
+
+/// The environment without the variables git sets for hooks. In a pre-commit
+/// hook `GIT_INDEX_FILE` names the index of the commit being made, and
+/// `git worktree add` would check the base out into it.
+Map<String, String> _gitEnvironment() => {
+  for (final MapEntry(:key, :value) in Platform.environment.entries)
+    if (!_hookVariables.contains(key)) key: value,
+};
+
+const _hookVariables = {'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'};
