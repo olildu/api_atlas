@@ -5,7 +5,7 @@
 #   https://leetcode.com/graphql), built in its constructor. Each public method takes a LeetCodeRequests object
 #   from a static factory in leetcode_requests.dart (operationName, variables and the document as `query`) and
 #   passes it to the wrapper _executeGraphQLQuery, which calls client.query(QueryOptions(document:
-#   gql(request.query))). Labelled where each method calls the wrapper. dailyCheckin is a mutation document
+#   gql(request.query))). Labelled where each method calls the factory, which builds the request object. dailyCheckin is a mutation document
 #   sent with query(); the type is the one the document declares. Four factories (getDiscussionArticleDetail,
 #   getDiscussionTags, getArticleComments, getArticleReplies) have no declared return type.
 # - REST through _executeApiRequest -> NetworkService.execute -> DioNetworkService (Dio.request), with
@@ -13,32 +13,32 @@
 #   Labelled where each method calls _executeApiRequest.
 
 # lib/core/api/leetcode_api.dart
-QUERY questionOfToday  lib/core/api/leetcode_api.dart:46  # getDailyQuestion
-QUERY questionData  lib/core/api/leetcode_api.dart:51  # getQuestionContent
-QUERY getUserProfile  lib/core/api/leetcode_api.dart:56  # getUserProfileRequest
-QUERY globalData  lib/core/api/leetcode_api.dart:64  # getGlobalData
-QUERY userContestRankingInfo  lib/core/api/leetcode_api.dart:69  # getUserContestRankingInfo
-QUERY userProfileCalendar  lib/core/api/leetcode_api.dart:74  # getUserProfileCalendar
-QUERY problemsetQuestionList  lib/core/api/leetcode_api.dart:89  # getAllQuestionsRequest
-QUERY topTwoContests  lib/core/api/leetcode_api.dart:94  # getUpcomingContests
-QUERY SimilarQuestions  lib/core/api/leetcode_api.dart:99  # getSimilarQuestion
-QUERY hasOfficialSolution  lib/core/api/leetcode_api.dart:104
-QUERY officialSolution  lib/core/api/leetcode_api.dart:109  # getOfficialSolution
-QUERY singleQuestionTopicTags  lib/core/api/leetcode_api.dart:114  # getQuestionTags
-QUERY questionHints  lib/core/api/leetcode_api.dart:119  # getQuestionHints
-QUERY communitySolutions  lib/core/api/leetcode_api.dart:139  # getCommunitySolutions
-QUERY discussPostItems  lib/core/api/leetcode_api.dart:156  # getDiscussionArticles
-QUERY discussPostDetail  lib/core/api/leetcode_api.dart:162  # getDiscussionArticleDetail
-QUERY discussFollowedTopics  lib/core/api/leetcode_api.dart:167  # getDiscussionTags
-QUERY communitySolution  lib/core/api/leetcode_api.dart:172  # getCommunitySolutionDetails
-QUERY ugcArticleSolutionTags  lib/core/api/leetcode_api.dart:179  # getCommunitySolutiongsTags
-QUERY currentTimestamp  lib/core/api/leetcode_api.dart:184  # getCurrentTimestamp
-QUERY favoriteQuestionList  lib/core/api/leetcode_api.dart:201  # getFavoriteQuesionsRequest
-QUERY myFavoriteList  lib/core/api/leetcode_api.dart:206  # getMyFavoriteList
-QUERY favoriteUserQuestionProgressV2  lib/core/api/leetcode_api.dart:214  # getProblemListProgess
-MUTATION dailyCheckin  lib/core/api/leetcode_api.dart:219
-QUERY questionDiscussComments  lib/core/api/leetcode_api.dart:234  # getArticleComments
-QUERY commentReplies  lib/core/api/leetcode_api.dart:243  # getArticleReplies
+QUERY questionOfToday  lib/core/api/leetcode_api.dart:45  # getDailyQuestion
+QUERY questionData  lib/core/api/leetcode_api.dart:50  # getQuestionContent
+QUERY getUserProfile  lib/core/api/leetcode_api.dart:55  # getUserProfileRequest
+QUERY globalData  lib/core/api/leetcode_api.dart:63  # getGlobalData
+QUERY userContestRankingInfo  lib/core/api/leetcode_api.dart:68  # getUserContestRankingInfo
+QUERY userProfileCalendar  lib/core/api/leetcode_api.dart:73  # getUserProfileCalendar
+QUERY problemsetQuestionList  lib/core/api/leetcode_api.dart:83  # getAllQuestionsRequest
+QUERY topTwoContests  lib/core/api/leetcode_api.dart:93  # getUpcomingContests
+QUERY SimilarQuestions  lib/core/api/leetcode_api.dart:98  # getSimilarQuestion
+QUERY hasOfficialSolution  lib/core/api/leetcode_api.dart:103
+QUERY officialSolution  lib/core/api/leetcode_api.dart:108  # getOfficialSolution
+QUERY singleQuestionTopicTags  lib/core/api/leetcode_api.dart:113  # getQuestionTags
+QUERY questionHints  lib/core/api/leetcode_api.dart:118  # getQuestionHints
+QUERY communitySolutions  lib/core/api/leetcode_api.dart:130  # getCommunitySolutions
+QUERY discussPostItems  lib/core/api/leetcode_api.dart:149  # getDiscussionArticles
+QUERY discussPostDetail  lib/core/api/leetcode_api.dart:161  # getDiscussionArticleDetail
+QUERY discussFollowedTopics  lib/core/api/leetcode_api.dart:166  # getDiscussionTags
+QUERY communitySolution  lib/core/api/leetcode_api.dart:171  # getCommunitySolutionDetails
+QUERY ugcArticleSolutionTags  lib/core/api/leetcode_api.dart:178  # getCommunitySolutiongsTags
+QUERY currentTimestamp  lib/core/api/leetcode_api.dart:183  # getCurrentTimestamp
+QUERY favoriteQuestionList  lib/core/api/leetcode_api.dart:194  # getFavoriteQuesionsRequest
+QUERY myFavoriteList  lib/core/api/leetcode_api.dart:205  # getMyFavoriteList
+QUERY favoriteUserQuestionProgressV2  lib/core/api/leetcode_api.dart:211  # getProblemListProgess
+MUTATION dailyCheckin  lib/core/api/leetcode_api.dart:218
+QUERY questionDiscussComments  lib/core/api/leetcode_api.dart:228  # getArticleComments
+QUERY commentReplies  lib/core/api/leetcode_api.dart:240  # getArticleReplies
 POST /problems/{questionTitleSlug}/submit/  lib/core/api/leetcode_api.dart:341  # runCode, submitCode true
 POST /problems/{questionTitleSlug}/interpret_solution/  lib/core/api/leetcode_api.dart:341  # runCode, submitCode false
 GET /submissions/detail/{submissionId}/check/  lib/core/api/leetcode_api.dart:359  # checkSubmission

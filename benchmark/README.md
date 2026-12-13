@@ -134,6 +134,9 @@ fields joined with commas for an anonymous one. `#` starts a comment.
   lines), so the same endpoint called from three sites counts three times.
 - A call made through a wrapper is labelled where the wrapper is called. Each file's header names
   the wrappers.
+- A request object whose URL or document is fixed when it's built is labelled where it's built,
+  and one built and returned by a factory (`static Req daily() => Req(...)`) where the factory is
+  called.
 - Calls to other hosts are written host-qualified (`https://host/path`) and marked `# external`.
 - `?` as the path is a URL that can't be known statically; any operation with that method at that
   location matches it.
