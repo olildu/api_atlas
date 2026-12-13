@@ -5,6 +5,7 @@ import 'package:api_atlas/src/cli/runner.dart';
 import 'package:args/command_runner.dart';
 import 'package:test/test.dart';
 
+import '../tool/docs/benchmark.dart';
 import '../tool/docs/check.dart';
 import '../tool/docs/extract.dart';
 import '../tool/docs/html.dart';
@@ -143,6 +144,7 @@ void main() {
       reference: reference,
       readme: File('README.md').readAsStringSync(),
       actionYaml: File('action.yml').readAsStringSync(),
+      benchmarkResults: File('benchmark/results.json').readAsStringSync(),
       version: '0.0.0',
     );
     for (final command in reference.commands) {
@@ -151,9 +153,55 @@ void main() {
     }
     expect(page, contains('<code>fail-on-change</code>'));
     expect(page, contains('uses: olildu/api_atlas@v0'));
+    expect(page, contains('<section class="doc-section" id="benchmark"'));
+    expect(page, contains('<a href="#benchmark">'));
     // Only the template's own slots: an example may show `{{id}}`.
     for (final slot in RegExp(r'\{\{[a-z-]+\}\}').allMatches(template)) {
       expect(page, isNot(contains(slot[0])));
     }
+  });
+
+  group('benchmark', () {
+    const results = '''
+{
+  "version": "0.0.0",
+  "dart": "3.0.0",
+  "apps": [
+    {
+      "app": "shop",
+      "repository": "https://github.com/example/shop",
+      "commit": "abc1234",
+      "path": "app",
+      "files": 12,
+      "expected": 2,
+      "found": 2,
+      "matched": 1,
+      "misplaced": 1,
+      "unresolved": 0,
+      "misses": ["GET /orders  lib/api.dart:9"],
+      "extras": ["GET /orders  lib/client.dart:3"],
+      "coldSeconds": 2.5,
+      "warmSeconds": 0.5
+    }
+  ]
+}''';
+
+    test('renders a row per app and its misses', () {
+      final html = benchmarkSection(parseBenchmark(results));
+      expect(html, contains('<a href="https://github.com/example/shop/tree/abc1234/app">example/shop/app</a>'));
+      expect(html, contains('<td>50.0%</td><td>50.0%</td><td>0</td><td>2.5 s</td><td>0.5 s</td>'));
+      expect(html, contains('1 of the misses were found, but reported at another line'));
+      expect(html, contains('GET /orders  lib/api.dart:9'));
+    });
+
+    test('reports labels changed since the recorded run', () {
+      final parsed = parseBenchmark(results);
+      const labels = '# comment\nGET /orders  lib/api.dart:9\nPOST /orders  lib/api.dart:12  # note\n';
+      expect(benchmarkProblems(parsed, {'shop': labels}), isEmpty);
+      expect(benchmarkProblems(parsed, {'shop': '$labels\nDELETE /orders  lib/api.dart:20\n'}), [
+        contains('has 3 entries but benchmark/results.json was recorded with 2'),
+      ]);
+      expect(benchmarkProblems(parsed, {'shop': null}), [contains('no benchmark/expected/shop.txt')]);
+    });
   });
 }

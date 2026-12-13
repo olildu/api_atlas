@@ -44,6 +44,8 @@ main { padding: 40px 48px 0; min-width: 0; outline: none; }
 .doc-section .table-wrap table { min-width: 0; font-size: 15px; }
 .doc-section .table-wrap th, .doc-section .table-wrap td { padding: 10px 14px; }
 #accuracy .table-wrap table { min-width: 600px; }
+#benchmark .table-wrap table { min-width: 760px; }
+#benchmark td { white-space: nowrap; }
 
 .code { position: relative; min-width: 0; }
 .code pre { padding-right: 76px; }

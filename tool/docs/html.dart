@@ -1,17 +1,20 @@
 import 'dart:convert';
 
+import 'benchmark.dart';
 import 'extract.dart';
 import 'markdown.dart';
 import 'sources.dart';
 
 /// Fills the page template's `{{slots}}` with the parts generated from the
-/// CLI, `action.yml` and the README. Throws when a slot has no value or a
-/// value has no slot, so the template and the generator stay in step.
+/// CLI, `action.yml`, the README and the benchmark results. Throws when a
+/// slot has no value or a value has no slot, so the template and the
+/// generator stay in step.
 String renderDocsPage({
   required String template,
   required DocReference reference,
   required String readme,
   required String actionYaml,
+  required String benchmarkResults,
   required String version,
 }) {
   final slots = {
@@ -23,7 +26,7 @@ String renderDocsPage({
     'global-options': optionsTable(reference.globalOptions),
     'commands': [for (final command in reference.commands) commandSection(reference, command)].join('\n'),
     'action-inputs': _actionInputs(parseActionFields(actionYaml, 'inputs')),
-    'action-outputs': _table(
+    'action-outputs': table(
       ['Output', 'Description'],
       [
         for (final output in parseActionFields(actionYaml, 'outputs'))
@@ -32,6 +35,7 @@ String renderDocsPage({
     ),
     'action-workflow': codeBlock(fencedBlock(markdownSection(readme, 'GitHub Action'), 'yaml'), label: 'Workflow'),
     'accuracy': markdownBlocks(markdownSection(readme, 'Accuracy')),
+    'benchmark': benchmarkSection(parseBenchmark(benchmarkResults)),
   };
   final used = <String>{};
   final page = template.replaceAllMapped(RegExp(r'\{\{([a-z-]+)\}\}'), (match) {
@@ -67,7 +71,7 @@ String commandSection(DocReference reference, DocCommand command) {
       out
         ..writeln('<h3>Exit codes</h3>')
         ..writeln(
-          _table(
+          table(
             ['Code', 'Meaning'],
             [
               for (final MapEntry(key: code, value: meaning) in docs.exitCodes.entries)
@@ -89,7 +93,7 @@ String commandSection(DocReference reference, DocCommand command) {
 
 String optionsTable(List<DocOption> options) => options.isEmpty
     ? '<p>No options.</p>'
-    : _table(
+    : table(
         ['Option', 'Description'],
         [
           for (final option in options)
@@ -97,7 +101,7 @@ String optionsTable(List<DocOption> options) => options.isEmpty
         ],
       );
 
-String _actionInputs(List<ActionField> inputs) => _table(
+String _actionInputs(List<ActionField> inputs) => table(
   ['Input', 'Default', 'Description'],
   [
     for (final input in inputs)
@@ -109,7 +113,8 @@ String _actionInputs(List<ActionField> inputs) => _table(
   ],
 );
 
-String _table(List<String> header, List<List<String>> rows) {
+/// A table whose cells are HTML already.
+String table(List<String> header, List<List<String>> rows) {
   final out = StringBuffer('<div class="table-wrap"><table>\n<thead><tr>');
   for (final cell in header) {
     out.write('<th scope="col">${escape(cell)}</th>');
@@ -140,7 +145,7 @@ String markdownBlocks(String markdown) {
     } else if (lines.first.startsWith('|')) {
       List<String> cells(String line) => line.trim().replaceAll(RegExp(r'^\||\|$'), '').split('|');
       out.add(
-        _table(
+        table(
           [for (final cell in cells(lines.first)) cell.trim()],
           [
             for (final line in lines.skip(2)) [for (final cell in cells(line)) inline(cell.trim())],

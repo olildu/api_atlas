@@ -41,6 +41,7 @@
           <li><a href="#github-action">GitHub Action</a></li>
           <li><a href="#ci">CI usage</a></li>
           <li><a href="#accuracy">Accuracy</a></li>
+          <li><a href="#benchmark">Benchmark</a></li>
           <li><a href="#limitations">Limitations</a></li>
           <li><a href="#changelog">Changelog</a></li>
         </ul>
@@ -144,7 +145,31 @@ api_atlas check --openapi backend/openapi.yaml</code></pre></div>
     <section class="doc-section" id="accuracy" aria-labelledby="accuracy-title">
       <h2 id="accuracy-title">Accuracy</h2>
 {{accuracy}}
-      <p>The apps, the commits they were measured at and the hand-labelled lists are in <a href="https://github.com/olildu/api_atlas/tree/main/benchmark"><code>benchmark/</code></a>, so the numbers can be rerun.</p>
+      <p>The apps, the commits they were measured at and the hand-labelled lists are in <a href="https://github.com/olildu/api_atlas/tree/main/benchmark"><code>benchmark/</code></a>, so the numbers can be rerun. The latest run of every app, GraphQL ones included, is under <a href="#benchmark">Benchmark</a>.</p>
+    </section>
+
+    <section class="doc-section" id="benchmark" aria-labelledby="benchmark-title">
+      <h2 id="benchmark-title">Benchmark</h2>
+      <p class="lede">Public Flutter apps, pinned to a commit, with every backend call labelled by hand and compared with what api_atlas finds.</p>
+      <h3>What is measured</h3>
+      <p>For each app, every place under <code>lib/</code> that sends a backend request is listed in <code>benchmark/expected/&lt;app&gt;.txt</code>: the HTTP method and path, or the GraphQL operation type and name, and the file and line. <code>benchmark/recall.dart</code> scans the app and pairs each label with an operation found at the same place, within two lines, with the same method and path.</p>
+      <ul>
+        <li><strong>Recall</strong> is the share of labels that were found. <strong>Precision</strong> is the share of found operations that match a label.</li>
+        <li><strong>Unresolved</strong> counts operations whose URL is only known at runtime. They are listed with the code that builds them.</li>
+        <li><strong>First run</strong> is a scan with an empty summary cache, so it includes linking the Flutter framework. <strong>Cached</strong> is the next scan of the same app. Both are wall time of the compiled benchmark binary on an Apple M4.</li>
+      </ul>
+      <h3>How the labels were made</h3>
+      <p>By reading each app's source, not api_atlas's output. A call made through a wrapper is labelled where the wrapper is called, since that is where its URL or document is chosen. WebSockets, links opened in a browser and images loaded by widgets are left out; each file ends with the sites it skips and why. Calls to other hosts are written with the host.</p>
+      <h3>Results</h3>
+{{benchmark}}
+      <h3>Known misses</h3>
+      <ul>
+        <li>A request object built by a static factory and sent elsewhere (codersgym's <code>LeetCodeRequests</code>) is reported where the object is constructed, inside the factory, not where it is sent. Factories nothing calls are still listed.</li>
+        <li>A URL carried through two nested objects, <code>request.request.path</code>, is not followed; the call is listed once, unresolved, inside the network layer.</li>
+        <li>A Dio created in a constructor body as <code>client ?? Dio(BaseOptions(baseUrl: ...))</code> doesn't give its calls a base URL.</li>
+        <li>A runtime URL read from a field of a parameter (<code>node.url</code>) is followed up to every caller of the method, so one download shows up at each place the widget is built.</li>
+      </ul>
+      <p>To reproduce a row, follow <a href="https://github.com/olildu/api_atlas/blob/main/benchmark/README.md"><code>benchmark/README.md</code></a>.</p>
     </section>
 
     <section class="doc-section" id="limitations" aria-labelledby="limitations-title">
