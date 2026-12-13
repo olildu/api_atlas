@@ -1,4 +1,4 @@
-## Unreleased
+## 0.4.0
 
 - `usage <target>`: who calls an endpoint or selects a GraphQL field, matched exactly with `--graphql-schema`; `--unused` lists schema fields nothing selects, and `--refs` checks earlier versions. Exits with 1 when nothing uses the target.
 - `screens`: the calls each screen leads to, following calls, constructor calls and tear-offs up to the nearest widget, and Blocs to the widgets that name them.

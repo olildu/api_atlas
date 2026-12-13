@@ -1,8 +1,9 @@
 name: Release
 
+# Run by hand from the Actions tab, on a version tag, when binaries are
+# wanted: the macOS builds cost ten times a Linux one.
 on:
-  push:
-    tags: ['v*.*.*']
+  workflow_dispatch:
 
 permissions:
   contents: write

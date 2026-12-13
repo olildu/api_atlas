@@ -130,7 +130,7 @@ api_atlas diff origin/main --md -o api-changes.md --fail-on-change   # exit 1 wh
 api_atlas check --openapi backend/openapi.yaml                       # exit 1 on contract violations
 ```
 
-This repository's own CI (`.github/workflows/ci.yml`) runs format, analyze and the fixture tests on Linux and macOS. The tests run `dart pub get` in each fixture, so they need network. The corpus benchmark in `benchmark/` clones large apps and runs by hand, not in CI.
+This repository's own CI (`.github/workflows/ci.yml`) runs format, analyze and the fixture tests on Linux. The tests run `dart pub get` in each fixture, so they need network. The corpus benchmark in `benchmark/` clones large apps and runs by hand, not in CI.
 
 ## Accuracy
 

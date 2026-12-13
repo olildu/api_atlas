@@ -3,6 +3,7 @@
 .dart_tool/
 pubspec.lock
 build/
+brag-output/
 
 # Repository-only material.
 .github/
@@ -12,5 +13,6 @@ docs/
 site/
 spikes/
 test/fixtures/
+test/stubs/
 tool/
 test/docs_test.dart
