@@ -395,19 +395,23 @@ class _Extractor extends RecursiveAstVisitor<void> {
     ].firstOrNull;
 
     final url = argument(client.urlParam);
-    if (url == null) return;
-    args[urlKey] = client.urlField == null
-        ? evaluator.evalOrHole(url)
-        : evaluator.field(url, client.urlField!) ?? Template.hole(holeName(url), opaque: true);
-    sources[urlKey] = (client.urlField == null ? null : _namedSource(url, client.urlField!)) ?? url.toSource();
-    // `dio.get(path, queryParameters: {'page': page})`: the names are kept so
-    // a key or token sent in the URL can be found.
-    final parameters = client.client == 'dio' ? argument('queryParameters') : null;
-    if (parameters != null) {
-      final names = evaluator.queryNames(parameters);
-      if (names.isNotEmpty) {
-        final separator = args[urlKey]!.render().contains('?') ? '&' : '?';
-        args[urlKey] = args[urlKey]! + Template.text('$separator${names.map((n) => '$n=').join('&')}');
+    if (client.document case final document?) {
+      args[urlKey] = Template.text(document);
+    } else {
+      if (url == null) return;
+      args[urlKey] = client.urlField == null
+          ? evaluator.evalOrHole(url)
+          : evaluator.field(url, client.urlField!) ?? Template.hole(holeName(url), opaque: true);
+      sources[urlKey] = (client.urlField == null ? null : _namedSource(url, client.urlField!)) ?? url.toSource();
+      // `dio.get(path, queryParameters: {'page': page})`: the names are kept so
+      // a key or token sent in the URL can be found.
+      final parameters = client.client == 'dio' ? argument('queryParameters') : null;
+      if (parameters != null) {
+        final names = evaluator.queryNames(parameters);
+        if (names.isNotEmpty) {
+          final separator = args[urlKey]!.render().contains('?') ? '&' : '?';
+          args[urlKey] = args[urlKey]! + Template.text('$separator${names.map((n) => '$n=').join('&')}');
+        }
       }
     }
 
@@ -433,7 +437,7 @@ class _Extractor extends RecursiveAstVisitor<void> {
     }
 
     final base =
-        (client.urlField == null || client.isGraphql ? null : evaluator.field(url, 'baseUrl')) ??
+        (url == null || client.urlField == null || client.isGraphql ? null : evaluator.field(url, 'baseUrl')) ??
         evaluator.eval(receiver);
     if ((client.client == 'dio' || client.isGraphql) && base != null && !base.isOpaque) args[baseKey] = base;
   }

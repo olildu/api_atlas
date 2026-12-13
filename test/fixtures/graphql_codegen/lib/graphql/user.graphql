@@ -1,0 +1,16 @@
+query GetUser($id: ID!) {
+  user(id: $id) {
+    ...UserFields
+  }
+}
+
+mutation RenameUser($id: ID!, $name: String!) {
+  renameUser(id: $id, name: $name) {
+    id
+  }
+}
+
+fragment UserFields on User {
+  id
+  name
+}

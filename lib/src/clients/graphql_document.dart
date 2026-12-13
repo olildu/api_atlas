@@ -154,12 +154,17 @@ Map<String, FragmentDefinitionNode> fragmentsOf(DocumentNode document) => {
 String? ferryDocument(String generatedFile, String name) {
   final base = p.basename(generatedFile).replaceFirst(RegExp(r'\.req\.gql\.dart$'), '');
   final dir = p.dirname(generatedFile);
-  final candidates = [
+  return documentFromFiles([
     p.join(dir, '$base.graphql'),
     // ferry writes to `__generated__` beside the sources by default.
     if (p.basename(dir) == '__generated__') p.join(p.dirname(dir), '$base.graphql'),
-  ];
-  for (final file in candidates) {
+  ], name);
+}
+
+/// The operation [name] in the first of [files] that declares it, with the
+/// fragments defined beside it.
+String? documentFromFiles(List<String> files, String name) {
+  for (final file in files) {
     final parsed = _graphqlFiles.putIfAbsent(file, () {
       final f = File(file);
       return f.existsSync() ? parseDocument(f.readAsStringSync()) : null;

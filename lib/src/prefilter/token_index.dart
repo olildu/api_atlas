@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../clients/graphql_codegen.dart';
+
 /// Identifiers per file, from a plain text scan. Deciding what to resolve this
 /// way costs a fraction of resolving everything.
 class TokenIndex {
@@ -44,7 +46,7 @@ class TokenIndex {
   Set<String> seeds() => {
     ..._seeds,
     for (final MapEntry(key: file, value: tokens) in _tokens.entries)
-      if (tokens.any(_seedTypes.contains)) file,
+      if (tokens.any((t) => _seedTypes.contains(t) || t.contains(r'$') && codegenHelperName.hasMatch(t))) file,
   };
 
   /// Files that mention any of [names].

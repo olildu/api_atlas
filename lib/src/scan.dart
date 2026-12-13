@@ -12,6 +12,7 @@ import 'package:analyzer/src/dart/analysis/file_byte_store.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
+import 'clients/graphql_codegen.dart';
 import 'flow/call_graph.dart';
 import 'flow/extractor.dart';
 import 'flow/facts.dart';
@@ -184,6 +185,7 @@ List<String> _analyzedFiles(AnalysisContext context, Workspace workspace) {
       if (file.endsWith('.dart') &&
           !file.endsWith('.freezed.dart') &&
           !file.endsWith('.chopper.dart') &&
+          !isCodegenOutput(file) &&
           !isExcluded(file) &&
           !_isRetrofitOutput(file))
         file,

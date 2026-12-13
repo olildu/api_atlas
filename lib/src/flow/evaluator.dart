@@ -4,6 +4,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 
+import '../clients/graphql_codegen.dart';
 import '../clients/graphql_document.dart';
 import 'ids.dart';
 import 'injection.dart';
@@ -152,7 +153,8 @@ class Evaluator {
   }
 
   Template? _variable(PropertyInducingElement variable) {
-    final constant = variable.computeConstantValue()?.toStringValue();
+    final value = variable.computeConstantValue();
+    final constant = value == null ? null : value.toStringValue() ?? constantDocument(value);
     if (constant != null) return Template.text(constant);
     if (isWorkspace(variable)) return _ref(variable, VarRef(idOf(variable)));
     return null;
@@ -326,6 +328,12 @@ class Evaluator {
       if (locals[local]?.unParenthesized case final InstanceCreationExpression initializer) e = initializer;
     }
     if (e is! InstanceCreationExpression) return Template.hole(holeName(options), opaque: true);
+    // graphql_codegen's `Options$Query$GetUser(...)` sets the document itself.
+    if (field == 'document' && e.constructorName.element != null) {
+      if (codegenOperation(e.constructorName.element!) case (:final document, sends: false, type: _)) {
+        return Template.text(document);
+      }
+    }
     final value = _named(e.argumentList.arguments, field);
     if (value == null) return absent == null ? null : Template.text(absent);
     return evalOrHole(value);

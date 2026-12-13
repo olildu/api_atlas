@@ -1,5 +1,7 @@
 import 'package:analyzer/dart/element/element.dart';
 
+import 'graphql_codegen.dart';
+
 /// A client API that actually sends a request.
 class ClientCall {
   const ClientCall({
@@ -10,6 +12,7 @@ class ClientCall {
     this.urlField,
     this.methodField,
     this.defaultMethod,
+    this.document,
   });
 
   /// `http`, `dio`, `dart:io` or `graphql`.
@@ -39,12 +42,19 @@ class ClientCall {
 
   /// The method used when [methodParam] isn't passed.
   final String? defaultMethod;
+
+  /// The GraphQL document the API always sends, as with graphql_codegen's
+  /// `client.query$GetUser()`.
+  final String? document;
 }
 
 const _verbs = {'get', 'post', 'put', 'patch', 'delete', 'head'};
 
 /// Returns how [callee] sends a request, or null if it is not a known client API.
 ClientCall? clientCallFor(ExecutableElement callee) {
+  if (codegenOperation(callee) case (:final type, :final document, sends: true)) {
+    return ClientCall(client: 'graphql', urlParam: 'options', urlField: 'document', method: type, document: document);
+  }
   final library = callee.library.uri.toString();
   if (library.startsWith('package:http/')) return _http(callee);
   if (library.startsWith('package:dio/')) return _dio(callee);
