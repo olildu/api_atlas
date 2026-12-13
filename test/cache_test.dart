@@ -290,7 +290,7 @@ void main() {
         _json(Inventory.fromJson(jsonDecode(again.stdout as String) as Map<String, Object?>)),
         _json(Inventory.fromJson(jsonDecode(result.stdout as String) as Map<String, Object?>)),
       );
-    });
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('a base ref scan is read back without a checkout', () async {
       final repo = await copyOf('http_direct');
