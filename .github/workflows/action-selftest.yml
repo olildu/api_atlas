@@ -24,3 +24,4 @@ jobs:
       - uses: ./
         with:
           path: example
+          lint: warning

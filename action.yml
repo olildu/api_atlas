@@ -1,5 +1,5 @@
 name: api_atlas
-description: Comment on pull requests with the backend calls they add, change or remove, and check them against an OpenAPI spec.
+description: Comment on pull requests with the backend calls they add, change or remove, check them against an OpenAPI spec, and lint them.
 author: Ebin Santhosh
 branding:
   icon: map
@@ -16,6 +16,10 @@ inputs:
     default: origin/${{ github.base_ref }}
   openapi:
     description: Path to an OpenAPI or Swagger spec. When set, `api_atlas check` runs too and the step fails on contract violations.
+    required: false
+    default: ''
+  lint:
+    description: Run `api_atlas lint` and fail the step on findings this severe or more, `error`, `warning` or `info`. Findings are annotated on the pull request and added to the report. Off when empty.
     required: false
     default: ''
   comment:
@@ -36,7 +40,7 @@ outputs:
     description: '"true" when the diff against the base ref is not empty.'
     value: ${{ steps.diff.outputs.changed }}
   report:
-    description: Path of the Markdown report (diff, followed by contract violations if any).
+    description: Path of the Markdown report (diff, followed by contract violations and lint findings if any).
     value: ${{ steps.report.outputs.file }}
 
 runs:
@@ -129,11 +133,40 @@ runs:
           exit "$code"
         fi
 
+    - name: Lint backend calls
+      id: lint
+      if: inputs.lint != ''
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.lint }}
+      run: |
+        case "$FAIL_ON" in
+          error|warning|info) ;;
+          *)
+            echo "::error title=api_atlas::lint must be error, warning or info, not '$FAIL_ON'."
+            exit 1
+            ;;
+        esac
+        set +e
+        dart pub global run api_atlas lint "$INPUT_PATH" --fail-on "$FAIL_ON" --format github
+        code=$?
+        set -e
+        echo "exit=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -gt 1 ]; then
+          echo "::error title=api_atlas::api_atlas lint failed with exit code $code."
+          exit "$code"
+        fi
+        if [ "$code" = "1" ]; then
+          dart pub global run api_atlas lint "$INPUT_PATH" --md > "$API_ATLAS_OUT/lint.md" || true
+        fi
+
     - name: Build the report
       id: report
       shell: bash
       env:
         CHECK_EXIT: ${{ steps.check.outputs.exit }}
+        LINT_EXIT: ${{ steps.lint.outputs.exit }}
       run: |
         file="$API_ATLAS_OUT/report.md"
         : > "$file"
@@ -143,6 +176,10 @@ runs:
         if [ "$CHECK_EXIT" = "1" ] && [ -s "$API_ATLAS_OUT/check.md" ]; then
           [ -s "$file" ] && printf '\n' >> "$file"
           cat "$API_ATLAS_OUT/check.md" >> "$file"
+        fi
+        if [ "$LINT_EXIT" = "1" ] && [ -s "$API_ATLAS_OUT/lint.md" ]; then
+          [ -s "$file" ] && printf '\n' >> "$file"
+          cat "$API_ATLAS_OUT/lint.md" >> "$file"
         fi
         if [ -s "$file" ]; then
           cat "$file" >> "$GITHUB_STEP_SUMMARY"
@@ -185,6 +222,15 @@ runs:
       shell: bash
       run: |
         echo "::error title=api_atlas::The app does not match the OpenAPI spec. See the report."
+        exit 1
+
+    - name: Fail on lint findings
+      if: steps.lint.outputs.exit == '1'
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.lint }}
+      run: |
+        echo "::error title=api_atlas::api_atlas lint found problems at $FAIL_ON level or above. See the annotations and the report."
         exit 1
 
     - name: Fail on changed backend calls

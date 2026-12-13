@@ -142,6 +142,7 @@ jobs:
       - uses: olildu/api_atlas@v0
         with:
           openapi: backend/openapi.yaml   # optional: also fail on contract violations
+          lint: warning                   # optional: also fail on lint warnings or errors
 ```
 
 The action doesn't set up Flutter or run pub get: do both before it, as above. The SDK on `PATH` must ship Dart 3.13 or later. It installs api_atlas from its own checkout (`dart pub global activate --source path`), so the tool is exactly the version named in `uses:`, with no second download.
@@ -153,6 +154,7 @@ The action fetches the base branch itself; `fetch-depth: 0` lets it diff against
 | `path` | `.` | The project to scan |
 | `base-ref` | `origin/<PR base branch>` | What to diff against |
 | `openapi` | | Spec to run `api_atlas check` against; the step fails on violations |
+| `lint` | | `error`, `warning` or `info`: run `api_atlas lint` and fail at that severity. Findings show as annotations and in the comment |
 | `comment` | `true` | Post the sticky comment |
 | `fail-on-change` | `false` | Fail when the backend calls changed |
 | `github-token` | `github.token` | Needs `pull-requests: write` to comment |
