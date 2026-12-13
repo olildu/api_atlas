@@ -47,12 +47,12 @@ jobs:
           path: ~/.cache/api_atlas
           key: api_atlas-${{ runner.os }}-${{ github.sha }}
           restore-keys: api_atlas-${{ runner.os }}-
-      - run: api_atlas lint --fail-on warning
+      - run: api_atlas lint --fail-on warning --format github
       - run: api_atlas diff origin/${{ github.base_ref }} --fail-on-change
       - run: api_atlas check --openapi backend/openapi.yaml
 ```
 
-`fetch-depth: 0` fetches every branch, so `origin/<base>` exists. The cache key changes on every commit, so each run saves what it scanned and the next one starts from the newest entry.
+`--format github` shows each lint finding on the line it's about in the pull request's diff. `fetch-depth: 0` fetches every branch, so `origin/<base>` exists. The cache key changes on every commit, so each run saves what it scanned and the next one starts from the newest entry.
 
 ## GitLab CI
 
