@@ -9,6 +9,7 @@
 - A request object built and returned by a factory (`static Req daily() => Req(query: ...)`) is reported where the factory is called, instead of inside the factory.
 - A Dio set up as `injected ?? Dio(BaseOptions(baseUrl: ...))` keeps the base URL of the fallback.
 - JSON Schemas for every `--json` output in `doc/schemas/`.
+- `list --json` has a `wrappers` array: each wrapper the calls go through, where it's declared and how many calls use it. `list --file <path>` shows only one file's calls and wrappers.
 - `lint --format github` and `check --format github` write GitHub annotations, so findings show on the lines they're about in a pull request. `lint --md` writes Markdown.
 - GitHub Action: a `lint` input (`error`, `warning` or `info`) runs `lint`, annotates the pull request, adds the findings to the report and fails at that severity.
 - Pre-commit hooks `api_atlas-lint` and `api_atlas-diff` for pre-commit.com, and a CI guide with recipes for GitHub Actions, GitLab CI, Codemagic, Bitrise and lefthook.
