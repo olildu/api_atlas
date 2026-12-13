@@ -78,6 +78,44 @@ exclude_hosts: [www.google-analytics.com]
 exclude_paths: ['lib/generated/**']
 ```
 
+## Use with AI agents
+
+Install the CLI first (`dart pub global activate api_atlas`), then give your agent the skill, the MCP server, or both. The skill tells the agent when to reach for api_atlas and how to read its output; the MCP server answers from a warm scan.
+
+Skill, for Claude Code, Codex, Cursor, Copilot, Gemini CLI, opencode and others ([skills CLI](https://github.com/vercel-labs/skills)):
+
+```bash
+npx skills add https://github.com/olildu/api_atlas --skill api_atlas
+```
+
+Claude Code plugin (skill and MCP server):
+
+```bash
+/plugin marketplace add olildu/api_atlas
+/plugin install api-atlas@api-atlas
+```
+
+Codex plugin:
+
+```bash
+codex plugin marketplace add olildu/api_atlas
+codex plugin add api-atlas@api-atlas
+```
+
+MCP server alone: `claude mcp add api_atlas -- api_atlas mcp`, or `{"command": "api_atlas", "args": ["mcp"]}` in other clients.
+
+To point agents at it from your own repository, paste this into its `AGENTS.md` or `CLAUDE.md`:
+
+```markdown
+## Backend calls
+- `api_atlas list` lists every REST and GraphQL call this app makes (`--json` for method, path, file:line, wrapper).
+- Before removing or renaming an endpoint or GraphQL field: `api_atlas usage 'GET /users/{id}'` or `api_atlas usage User.email`.
+- When a change touches networking code: `api_atlas diff origin/main`, and put the result in the PR description.
+- Install with `dart pub global activate api_atlas`; run `flutter pub get` first.
+```
+
+Worked examples with real output: [doc/agent-examples.md](doc/agent-examples.md).
+
 ## GitHub Action
 
 Comments on each pull request with the backend calls it adds, changes or removes. There is one comment per pull request: it's updated on every push and deleted when the diff becomes empty.

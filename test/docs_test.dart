@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_atlas/src/cli/docs.dart';
 import 'package:api_atlas/src/cli/runner.dart';
+import 'package:api_atlas/src/version.dart';
 import 'package:args/command_runner.dart';
 import 'package:test/test.dart';
 
+import '../tool/docs/agent_examples.dart';
 import '../tool/docs/check.dart';
 import '../tool/docs/extract.dart';
 import '../tool/docs/html.dart';
@@ -134,7 +137,30 @@ void main() {
       expect(llms, contains('[api_atlas ${command.name}]('));
     }
     expect(llms, contains('## Optional'));
+    expect(llms, contains('[Agent skill]('));
   });
+
+  test('llms.txt shows an excerpt of each agent example', () {
+    final outputs = [
+      for (final (i, _) in agentExamples.indexed) List.generate(20, (line) => 'out $i.$line').join('\n'),
+    ];
+    final llms = renderLlms(reference, exampleOutputs: outputs);
+    for (final (i, example) in agentExamples.indexed) {
+      expect(llms, contains('**${example.question}** `${exampleCommand(example)}`'));
+      expect(llms, contains('out $i.11\n...\n```'));
+      expect(llms, isNot(contains('out $i.12')));
+    }
+    expect(llms.indexOf('Worked examples'), lessThan(llms.indexOf('## Commands')));
+  });
+
+  test('the agent examples match doc/agent-examples.md', () async {
+    await resolveExampleProjects('.');
+    final outputs = [for (final example in agentExamples) await runAgentExample('.', example)];
+    final generated = renderAgentExamples(outputs);
+    expect(examplesProblems(File(agentExamplesMarkdown).readAsStringSync(), generated: generated), isEmpty);
+    expect(examplesProblems('$generated\nedited by hand\n', generated: generated), [contains('is stale')]);
+    expect(examplesProblems(null, generated: generated), [contains('is missing')]);
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('the page has a section and a nav link for each command and fills every slot', () {
     final template = File('tool/docs/page.html').readAsStringSync();
@@ -154,6 +180,22 @@ void main() {
     // Only the template's own slots: an example may show `{{id}}`.
     for (final slot in RegExp(r'\{\{[a-z-]+\}\}').allMatches(template)) {
       expect(page, isNot(contains(slot[0])));
+    }
+  });
+
+  test('the plugin manifests and server.json carry the package version', () {
+    for (final path in ['plugin.json', '.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'server.json']) {
+      final manifest = jsonDecode(File(path).readAsStringSync()) as Map;
+      expect(manifest['version'], packageVersion, reason: path);
+    }
+  });
+
+  test('the skill is linked where agents look for it', () {
+    final skill = File('skills/api_atlas/SKILL.md').readAsStringSync();
+    expect(skill, startsWith('---\nname: api_atlas\ndescription: '));
+    for (final link in ['.claude/skills/api_atlas', '.agents/skills/api_atlas']) {
+      expect(Link(link).targetSync(), '../../skills/api_atlas', reason: link);
+      expect(File('$link/SKILL.md').readAsStringSync(), skill, reason: link);
     }
   });
 }

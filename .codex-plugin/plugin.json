@@ -1,0 +1,34 @@
+{
+  "name": "api-atlas",
+  "version": "0.4.0",
+  "description": "Every backend call a Flutter or Dart app makes, REST and GraphQL, read from its source. Ships the api_atlas skill and the api_atlas MCP server.",
+  "author": {
+    "name": "Ebin Santhosh",
+    "url": "https://github.com/olildu"
+  },
+  "homepage": "https://olildu.github.io/api_atlas/",
+  "repository": "https://github.com/olildu/api_atlas",
+  "license": "BSD-3-Clause",
+  "keywords": ["flutter", "dart", "api", "graphql", "openapi", "mcp", "skill"],
+  "skills": "./skills/",
+  "mcpServers": {
+    "api_atlas": {
+      "command": "api_atlas",
+      "args": ["mcp"]
+    }
+  },
+  "interface": {
+    "displayName": "api_atlas",
+    "shortDescription": "Every backend call a Flutter or Dart app makes.",
+    "longDescription": "Lists every REST and GraphQL call a Flutter or Dart app can make, with method, URL, file:line and the wrapper it goes through. Finds who uses an endpoint or GraphQL field before a backend change, diffs the calls against a branch, checks them against an OpenAPI spec or GraphQL schema, and maps them to screens. Needs the api_atlas CLI: dart pub global activate api_atlas.",
+    "developerName": "Ebin Santhosh",
+    "category": "Coding",
+    "capabilities": ["Read", "Execute"],
+    "websiteURL": "https://olildu.github.io/api_atlas/",
+    "defaultPrompt": [
+      "List every backend call this app makes.",
+      "Is GET /users/{id} still used anywhere in the app?",
+      "Which backend calls does this branch add, change or remove?"
+    ]
+  }
+}

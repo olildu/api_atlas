@@ -1,5 +1,6 @@
 import 'package:api_atlas/src/cli/docs.dart';
 
+import 'agent_examples.dart';
 import 'extract.dart';
 
 const regenerateCommand = 'dart run tool/docs.dart';
@@ -41,4 +42,14 @@ List<String> docsProblems(
     'doc/commands.md is missing. Run `$regenerateCommand` to write it.'
   else if (committedMarkdown != generatedMarkdown)
     'doc/commands.md is stale: the CLI or its CommandDocs changed. Run `$regenerateCommand` and commit the result.',
+];
+
+/// Problems with the committed `doc/agent-examples.md`, given what running
+/// the examples produces now.
+List<String> examplesProblems(String? committed, {required String generated}) => [
+  if (committed == null)
+    '$agentExamplesMarkdown is missing. Run `$regenerateCommand` to write it.'
+  else if (committed != generated)
+    '$agentExamplesMarkdown is stale: the examples or the output of api_atlas changed. Run `$regenerateCommand` '
+        'and commit the result.',
 ];

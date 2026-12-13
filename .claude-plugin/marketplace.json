@@ -1,0 +1,15 @@
+{
+  "name": "api-atlas",
+  "description": "api_atlas for AI coding agents: list, diff and check every backend call a Flutter or Dart app makes.",
+  "owner": {
+    "name": "Ebin Santhosh",
+    "url": "https://github.com/olildu"
+  },
+  "plugins": [
+    {
+      "name": "api-atlas",
+      "source": "./",
+      "description": "The api_atlas skill and MCP server: what a Flutter or Dart app calls, who uses an endpoint or GraphQL field, and what a branch changes on the wire."
+    }
+  ]
+}

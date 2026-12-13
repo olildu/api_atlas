@@ -5,6 +5,7 @@ import 'package:api_atlas/src/version.dart';
 import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
 
+import 'docs/agent_examples.dart';
 import 'docs/check.dart';
 import 'docs/extract.dart';
 import 'docs/html.dart';
@@ -27,7 +28,7 @@ Future<void> main(List<String> args) async {
     return;
   }
   if (options.flag('help')) {
-    stdout.writeln('Builds the documentation site and doc/commands.md.\n\n${parser.usage}');
+    stdout.writeln('Builds the documentation site, doc/commands.md and $agentExamplesMarkdown.\n\n${parser.usage}');
     return;
   }
 
@@ -38,12 +39,23 @@ Future<void> main(List<String> args) async {
   final markdown = renderCommandsMarkdown(reference);
   final committed = File(p.join(root, _commandsMarkdown));
 
+  await resolveExampleProjects(root);
+  final exampleOutputs = [for (final example in agentExamples) await runAgentExample(root, example)];
+  final examples = renderAgentExamples(exampleOutputs);
+  final committedExamples = File(p.join(root, agentExamplesMarkdown));
+
   if (options.flag('check')) {
-    final problems = docsProblems(
-      reference,
-      committedMarkdown: committed.existsSync() ? committed.readAsStringSync() : null,
-      generatedMarkdown: markdown,
-    );
+    final problems = [
+      ...docsProblems(
+        reference,
+        committedMarkdown: committed.existsSync() ? committed.readAsStringSync() : null,
+        generatedMarkdown: markdown,
+      ),
+      ...examplesProblems(
+        committedExamples.existsSync() ? committedExamples.readAsStringSync() : null,
+        generated: examples,
+      ),
+    ];
     if (problems.isEmpty) {
       stdout.writeln('Docs are up to date.');
     } else {
@@ -72,9 +84,11 @@ Future<void> main(List<String> args) async {
       version: packageVersion,
     ),
   );
-  _write(p.join(out, 'llms.txt'), renderLlms(reference));
+  _write(p.join(out, 'llms.txt'), renderLlms(reference, exampleOutputs: exampleOutputs));
+  _write(p.join(out, 'agent-examples.md'), examples);
   _write(committed.path, markdown);
-  stdout.writeln('Wrote $out and $_commandsMarkdown.');
+  _write(committedExamples.path, examples);
+  stdout.writeln('Wrote $out, $_commandsMarkdown and $agentExamplesMarkdown.');
 }
 
 void _copyTree(String from, String to) {

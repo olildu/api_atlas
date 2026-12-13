@@ -1,0 +1,19 @@
+{
+  "name": "api-atlas",
+  "description": "Every backend call a Flutter or Dart app makes, REST and GraphQL, read from its source. Ships the api_atlas skill and the api_atlas MCP server.",
+  "version": "0.4.0",
+  "author": {
+    "name": "Ebin Santhosh",
+    "url": "https://github.com/olildu"
+  },
+  "license": "BSD-3-Clause",
+  "homepage": "https://olildu.github.io/api_atlas/",
+  "repository": "https://github.com/olildu/api_atlas",
+  "keywords": ["flutter", "dart", "api", "graphql", "openapi", "mcp", "skill"],
+  "mcpServers": {
+    "api_atlas": {
+      "command": "api_atlas",
+      "args": ["mcp"]
+    }
+  }
+}
