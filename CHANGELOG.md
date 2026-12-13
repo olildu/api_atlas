@@ -8,6 +8,7 @@
 - ferry: documents are found when `output_dir` isn't `__generated__`, and files that only name a request class are scanned.
 - A request object built and returned by a factory (`static Req daily() => Req(query: ...)`) is reported where the factory is called, instead of inside the factory.
 - A Dio set up as `injected ?? Dio(BaseOptions(baseUrl: ...))` keeps the base URL of the fallback.
+- Request objects kept inside other objects are followed, as in `dio.request(request.request.path)` sent from a retry closure. The method can come from an enum (`options: Options(method: request.type.name)`), and `replaceFirst`/`replaceAll` with a literal pattern fill in a URL template.
 - JSON Schemas for every `--json` output in `doc/schemas/`.
 - `list --json` has a `wrappers` array: each wrapper the calls go through, where it's declared and how many calls use it. `list --file <path>` shows only one file's calls and wrappers.
 - `lint --format github` and `check --format github` write GitHub annotations, so findings show on the lines they're about in a pull request. `lint --md` writes Markdown.
