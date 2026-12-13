@@ -164,9 +164,12 @@ Pull requests from forks get a read-only token, so the comment is skipped with a
 Without the action, the commands work in any CI once the project is resolved:
 
 ```
+api_atlas lint --fail-on warning                                     # exit 1 on a warning or error
 api_atlas diff origin/main --md -o api-changes.md --fail-on-change   # exit 1 when calls changed
 api_atlas check --openapi backend/openapi.yaml                       # exit 1 on contract violations
 ```
+
+[doc/ci.md](doc/ci.md) has recipes for GitHub Actions, GitLab CI, Codemagic and Bitrise, and pre-commit and lefthook hooks that run `lint` on every commit.
 
 This repository's own CI (`.github/workflows/ci.yml`) runs format, analyze and the fixture tests on Linux. The tests run `dart pub get` in each fixture, so they need network. The corpus benchmark in `benchmark/` clones large apps and runs by hand, not in CI.
 
