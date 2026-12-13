@@ -66,6 +66,10 @@ void main() {
 
   test('--file keeps the calls reported in a file and the wrappers declared in it', () async {
     final root = p.absolute('test', 'fixtures', 'deep_chain');
+    if (!File(p.join(root, '.dart_tool', 'package_config.json')).existsSync()) {
+      final result = await Process.run(Platform.resolvedExecutable, ['pub', 'get'], workingDirectory: root);
+      if (result.exitCode != 0) fail('dart pub get failed in $root:\n${result.stderr}');
+    }
     expect(
       await run([
         'list',
