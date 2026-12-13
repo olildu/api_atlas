@@ -49,8 +49,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
         },
         'kind': {
           'type': 'string',
-          'enum': ['rest', 'graphql'],
-          'description': 'Only REST or only GraphQL calls.',
+          'enum': ['rest', 'graphql', 'sdk'],
+          'description': 'Only REST, only GraphQL, or only calls through a backend SDK such as Supabase or Firebase.',
         },
       },
       required: ['path'],
@@ -61,7 +61,7 @@ List<McpTool> atlasTools(ProjectCache projects) => [
       final kind = optionalString(args, 'kind');
       final ops = [
         for (final op in inventory.operations)
-          if ((kind == null || (kind == 'graphql') == op.isGraphql) && (filter == null || _matches(op, filter))) op,
+          if ((kind == null || kind == _kind(op)) && (filter == null || _matches(op, filter))) op,
       ];
       if (ops.isEmpty) return 'No calls match.';
       return '${ops.map(_line).join('\n')}\n\n${ops.length} of ${inventory.operations.length} calls.';
@@ -233,6 +233,8 @@ bool _matches(Operation op, String filter) {
   if (call.contains(filter)) return true;
   return (filter.contains('/') || filter.contains('.dart')) && '${op.location}'.toLowerCase().contains(filter);
 }
+
+String _kind(Operation op) => op.isGraphql ? 'graphql' : (op.isSdk ? 'sdk' : 'rest');
 
 /// One call per line, with everything an agent needs to find it again.
 String _line(Operation op) => [

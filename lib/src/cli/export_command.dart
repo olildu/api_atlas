@@ -78,7 +78,8 @@ GET {{apiExample}}/v1/orders/{{id}}''',
         'GraphQL operations are sent as a POST to `{{graphqlEndpoint}}` with the document the app sends as '
             'the query. In a Postman collection they use the GraphQL body mode. Calls whose method or URL is '
             'only known at runtime are not requests: they are listed at the end, or in the collection '
-            'description, with the code that builds the URL.',
+            'description, with the code that builds the URL. Supabase, Firestore and Cloud Functions calls go '
+            'through their SDKs rather than plain HTTP, so they are listed the same way.',
         'The output above is from the `example/` app in the repository. Request bodies are an empty JSON '
             'object; api_atlas reads URLs, not payloads.',
       ]),
@@ -127,8 +128,12 @@ GET {{apiExample}}/v1/orders/{{id}}''',
   /// `3 requests and 2 unresolved calls as comments`.
   String _counts(Export export, String format) {
     final written = format == 'mock' ? plural(mockRouteCount(export), 'route') : plural(export.calls.length, 'request');
-    if (export.unresolved.isEmpty) return written;
+    if (export.left == 0) return written;
     final where = format == 'postman' ? 'in the description' : 'as comments';
-    return '$written and ${plural(export.unresolved.length, 'unresolved call')} $where';
+    final left = [
+      if (export.unresolved.isNotEmpty) plural(export.unresolved.length, 'unresolved call'),
+      if (export.sdk.isNotEmpty) plural(export.sdk.length, 'SDK call'),
+    ];
+    return '$written and ${left.join(' and ')} $where';
   }
 }

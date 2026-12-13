@@ -1,0 +1,13 @@
+name: sdk_clients
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  cloud_firestore:
+    path: ../../stubs/cloud_firestore
+  cloud_functions:
+    path: ../../stubs/cloud_functions
+  supabase_flutter:
+    path: ../../stubs/supabase_flutter

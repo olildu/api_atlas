@@ -1,3 +1,7 @@
+/// Clients that reach a backend through its SDK, by the name shown for
+/// them. Their calls name a table, document or function instead of a URL.
+const sdkClients = {'supabase': 'Supabase', 'firestore': 'Firestore', 'functions': 'Cloud Functions'};
+
 /// How much of an operation was worked out from the code.
 enum Confidence {
   /// Every part of the method and path came from constants or parameters
@@ -49,18 +53,25 @@ class Operation {
   });
 
   /// Upper-case HTTP method, or `?` when it couldn't be determined. For
-  /// GraphQL, the operation type: `QUERY`, `MUTATION` or `SUBSCRIPTION`.
+  /// GraphQL, the operation type: `QUERY`, `MUTATION` or `SUBSCRIPTION`. For
+  /// an SDK call, what it does: `SELECT`, `INSERT`, `UPDATE`, `DELETE`,
+  /// `UPSERT`, `RPC` and `INVOKE` for Supabase, `GET`, `SET`, `UPDATE`,
+  /// `DELETE` and `ADD` for Firestore, `CALL` for Cloud Functions, and
+  /// `LISTEN` for a stream of changes.
   final String method;
 
   /// Path template such as `/users/{id}/posts`. Parameters the tool couldn't
   /// evaluate appear as `{name}`. Empty when nothing about the path is known.
   /// For GraphQL, the operation name, or its top-level fields joined with
-  /// commas when it is anonymous.
+  /// commas when it is anonymous. For an SDK call, the Supabase table or
+  /// function, the Firestore path such as `users/{id}`, or the callable
+  /// function's name.
   final String path;
 
   final String? baseUrl;
 
-  /// The library that finally sends the request: `http`, `dio` or `dart:io`.
+  /// The library that finally sends the request: `http`, `dio`, `dart:io`,
+  /// `chopper`, `graphql`, or one of [sdkClients].
   final String client;
 
   final SourceLocation location;
@@ -89,9 +100,18 @@ class Operation {
 
   bool get isGraphql => client == 'graphql';
 
-  /// What the call reaches, for display: base URL and path, or for GraphQL
-  /// the operation alone, since every operation shares the endpoint.
-  String get target => isGraphql ? path : '${baseUrl ?? ''}$path';
+  /// Sent through a backend SDK rather than as an HTTP request the app
+  /// builds itself.
+  bool get isSdk => sdkClients.containsKey(client);
+
+  /// What the call reaches, for display: base URL and path, for GraphQL the
+  /// operation alone, since every operation shares the endpoint, and for an
+  /// SDK call the client and path, as in `firestore:users/{id}`.
+  String get target => switch (this) {
+    _ when isGraphql => path,
+    _ when isSdk => '$client:$path',
+    _ => '${baseUrl ?? ''}$path',
+  };
 
   String get key => '$method $path';
 

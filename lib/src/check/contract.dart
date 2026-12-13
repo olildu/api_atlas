@@ -66,8 +66,8 @@ ContractReport checkContract(Inventory inventory, OpenApiSpec spec, {Set<String>
   final used = <SpecOperation>{};
 
   for (final op in inventory.operations) {
-    // An OpenAPI spec doesn't describe GraphQL operations.
-    if (op.isGraphql) continue;
+    // An OpenAPI spec doesn't describe GraphQL operations or SDK calls.
+    if (op.isGraphql || op.isSdk) continue;
     if (op.confidence == Confidence.heuristic || op.method == '?') {
       unchecked.add(op);
       continue;

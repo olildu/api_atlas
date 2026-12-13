@@ -295,6 +295,10 @@ class Solver {
       yield* _graphqlOperations(site, request, file);
       return;
     }
+    if (sdkClients.containsKey(request.client)) {
+      yield* _sdkOperations(site, request, file);
+      return;
+    }
     final methods = request.method?.alternatives() ?? const [Template([])];
     for (final methodTemplate in methods) {
       final method = methodTemplate.isPlainText && !methodTemplate.isEmpty
@@ -320,6 +324,27 @@ class Solver {
           query: query,
         );
       }
+    }
+  }
+
+  /// One operation per table, document or function the call can reach. The
+  /// path is that name, such as `users/{id}`, with no base URL.
+  Iterable<Operation> _sdkOperations(CallSite site, _Request request, String file) sync* {
+    final method = request.method?.isPlainText ?? false ? request.method!.render() : '?';
+    for (final alternative in request.url.alternatives()) {
+      final url = alternative.closed().compact;
+      final path = url.isOpaque ? '' : url.render().replaceFirst(RegExp('^/+'), '');
+      final unresolved = method == '?' || !_hasLiteralPath(path);
+      yield Operation(
+        method: method,
+        path: path,
+        client: request.client,
+        location: SourceLocation(file, site.line, site.column),
+        enclosing: site.callerName,
+        via: request.via,
+        confidence: unresolved ? Confidence.heuristic : Confidence.resolved,
+        expression: unresolved ? request.urlSource : null,
+      );
     }
   }
 

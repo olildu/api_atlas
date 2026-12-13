@@ -58,8 +58,20 @@ String renderHttpFile(Export export) {
       out.writeln('# ${unresolvedLine(op)}');
     }
   }
+  if (export.sdk.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln('###')
+      ..writeln('# Not exported: sent through a backend SDK, not as plain HTTP.');
+    for (final op in export.sdk) {
+      out.writeln('# ${sdkLine(op)}');
+    }
+  }
   return out.toString();
 }
+
+/// `GET firestore:users/{id} lib/users.dart:12`.
+String sdkLine(Operation op) => '${op.method} ${op.target} ${op.location}';
 
 /// `GET lib/feed.dart:12  next['url']`: the call and the code that builds
 /// its URL, on one line.

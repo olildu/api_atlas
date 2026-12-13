@@ -6,7 +6,9 @@ import 'style.dart';
 
 /// One line per host the app calls, busiest first. Calls without a known base
 /// URL go to whatever backend the app is configured with at runtime, and are
-/// grouped as `(relative)`, or `(graphql)` for GraphQL operations.
+/// grouped as `(relative)`, or `(graphql)` for GraphQL operations. Calls
+/// through a backend SDK are grouped by it: `(supabase)`, `(firestore)`,
+/// `(functions)`.
 String renderHosts(Inventory inventory, {Style style = Style.plain}) {
   final byHost = <String, List<Operation>>{};
   for (final operation in inventory.operations) {
@@ -28,6 +30,7 @@ String renderHosts(Inventory inventory, {Style style = Style.plain}) {
 }
 
 String _host(Operation o) {
+  if (o.isSdk) return '(${o.client})';
   final base = o.baseUrl;
   if (base == null) return o.isGraphql ? '(graphql)' : '(relative)';
   return hostOf(base) ?? base;

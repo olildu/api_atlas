@@ -13,9 +13,11 @@ class ClientCall {
     this.methodField,
     this.defaultMethod,
     this.document,
+    this.urlFromReceiver = false,
   });
 
-  /// `http`, `dio`, `dart:io` or `graphql`.
+  /// `http`, `dio`, `dart:io`, `graphql`, or for calls through a backend
+  /// SDK, `supabase`, `firestore` or `functions`.
   final String client;
 
   /// Name of the parameter that receives the URL or path. For GraphQL, the
@@ -43,6 +45,11 @@ class ClientCall {
   /// The method used when [methodParam] isn't passed.
   final String? defaultMethod;
 
+  /// Set when what the call reaches is built by the receiver, as with
+  /// Firestore's `collection('users').doc(id).get()` or Supabase's
+  /// `from('orders').select()`.
+  final bool urlFromReceiver;
+
   /// The GraphQL document the API always sends, as with graphql_codegen's
   /// `client.query$GetUser()`.
   final String? document;
@@ -62,6 +69,7 @@ ClientCall? clientCallFor(ExecutableElement callee) {
   if (library.startsWith('package:graphql/')) return _graphql(callee);
   if (library.startsWith('package:graphql_flutter/')) return _graphqlFlutter(callee);
   if (library.startsWith('package:ferry/') || library.startsWith('package:ferry_flutter/')) return _ferry(callee);
+  if (sdkClientOf(callee) case final sdk?) return _sdk(sdk, callee);
   if (callee is ConstructorElement && _isHttpRequest(callee.enclosingElement)) {
     return _requestConstructor(callee);
   }
@@ -171,4 +179,53 @@ ClientCall? _ferry(ExecutableElement callee) {
     return const ClientCall(client: 'graphql', urlParam: 'operationRequest', method: 'QUERY');
   }
   return null;
+}
+
+/// The backend SDK [element] belongs to: `supabase`, `firestore` or
+/// `functions`.
+String? sdkClientOf(Element element) {
+  final library = element.library?.uri.toString() ?? '';
+  if (_supabaseLibraries.any(library.startsWith)) return 'supabase';
+  if (library.startsWith('package:cloud_firestore/')) return 'firestore';
+  if (library.startsWith('package:cloud_functions/')) return 'functions';
+  return null;
+}
+
+const _supabaseLibraries = [
+  'package:supabase/',
+  'package:supabase_flutter/',
+  'package:postgrest/',
+  'package:functions_client/',
+];
+
+/// Supabase table queries, RPCs and edge functions; Firestore reads and
+/// writes; Cloud Functions calls. A stream of changes is `LISTEN`.
+ClientCall? _sdk(String sdk, ExecutableElement callee) {
+  final owner = callee.enclosingElement?.name;
+  final name = callee.name;
+  final method = switch ((sdk, owner, name)) {
+    (
+      'supabase',
+      'SupabaseQueryBuilder' || 'PostgrestQueryBuilder',
+      'select' || 'insert' || 'update' || 'delete' || 'upsert',
+    ) =>
+      name!.toUpperCase(),
+    ('supabase', 'SupabaseQueryBuilder', 'stream') => 'LISTEN',
+    ('firestore', 'DocumentReference', 'get' || 'set' || 'update' || 'delete') => name!.toUpperCase(),
+    ('firestore', 'Query' || 'CollectionReference', 'get') => 'GET',
+    ('firestore', 'CollectionReference', 'add') => 'ADD',
+    ('firestore', _, 'snapshots') => 'LISTEN',
+    ('functions', 'HttpsCallable', 'call') => 'CALL',
+    _ => null,
+  };
+  if (method != null) return ClientCall(client: sdk, urlParam: '', method: method, urlFromReceiver: true);
+  return switch ((sdk, name)) {
+    ('supabase', 'rpc') => const ClientCall(client: 'supabase', urlParam: 'fn', method: 'RPC'),
+    ('supabase', 'invoke') when owner == 'FunctionsClient' => const ClientCall(
+      client: 'supabase',
+      urlParam: 'functionName',
+      method: 'INVOKE',
+    ),
+    _ => null,
+  };
 }

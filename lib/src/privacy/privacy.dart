@@ -19,7 +19,8 @@ class HostUse {
   const HostUse({required this.name, required this.calls, this.vendor, this.firstParty, this.excluded = false});
 
   /// The host name, or what stands for it: `{baseUrl}`, `Base URL set at
-  /// runtime`, `GraphQL endpoint set at runtime`.
+  /// runtime`, `GraphQL endpoint set at runtime`, or for calls through a
+  /// backend SDK, its name: `Supabase`, `Firestore`, `Cloud Functions`.
   final String name;
 
   /// Who runs it, from [vendorDomains]. Null for first-party hosts and hosts
@@ -127,7 +128,13 @@ List<HostUse> classifyHosts(
 }) {
   final groups = <String, List<Operation>>{};
   final runtime = <String, String>{};
+  final sdkVendors = <String, String>{};
   for (final op in operations) {
+    if (sdkClients[op.client] case final name?) {
+      groups.putIfAbsent(name, () => []).add(op);
+      sdkVendors[name] = sdkClientVendors[op.client]!;
+      continue;
+    }
     final (name, reason) = _host(op);
     groups.putIfAbsent(name, () => []).add(op);
     if (reason != null) runtime[name] = reason;
@@ -142,7 +149,12 @@ List<HostUse> classifyHosts(
           case final reason?)
         HostUse(name: name, calls: calls, firstParty: reason, excluded: excludedHosts.contains(name))
       else
-        HostUse(name: name, calls: calls, vendor: vendorOf(name), excluded: excludedHosts.contains(name)),
+        HostUse(
+          name: name,
+          calls: calls,
+          vendor: sdkVendors[name] ?? vendorOf(name),
+          excluded: excludedHosts.contains(name),
+        ),
   ];
   return hosts..sort((a, b) {
     final byCount = b.calls.length.compareTo(a.calls.length);

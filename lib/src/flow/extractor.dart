@@ -397,6 +397,9 @@ class _Extractor extends RecursiveAstVisitor<void> {
     final url = argument(client.urlParam);
     if (client.document case final document?) {
       args[urlKey] = Template.text(document);
+    } else if (client.urlFromReceiver) {
+      args[urlKey] = evaluator.eval(receiver) ?? Template.hole('path', opaque: true);
+      sources[urlKey] = receiver?.toSource() ?? '';
     } else {
       if (url == null) return;
       args[urlKey] = client.urlField == null

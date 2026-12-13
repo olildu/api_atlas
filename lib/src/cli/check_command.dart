@@ -102,7 +102,7 @@ class CheckCommand extends Command<int> implements Documented {
             'are counted and skipped. Pass `--host` (more than once if needed) when the spec names no servers '
             'or the wrong ones. Calls whose base URL is not known are always checked.',
         "Calls whose method or path couldn't be worked out are listed under `Couldn't check` and never fail "
-            'the run.',
+            'the run. Supabase, Firestore and Cloud Functions calls are not in an OpenAPI spec and are skipped.',
       ]),
     ],
   );

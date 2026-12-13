@@ -92,7 +92,8 @@ Usage findUsage(Inventory inventory, UsageTarget target, {GraphqlSchema? schema}
   for (final op in inventory.operations) {
     switch (target) {
       case RestTarget():
-        if (op.isGraphql || (target.method != null && target.method != op.method && op.method != '?')) continue;
+        if (op.isGraphql || op.isSdk) continue;
+        if (target.method != null && target.method != op.method && op.method != '?') continue;
         if (_callMatches(op, target)) {
           uses.add(Use(op));
         } else if (op.confidence == Confidence.heuristic) {

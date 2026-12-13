@@ -55,6 +55,37 @@ final _inventory = Inventory(
 void main() {
   final export = Export.of(_inventory);
 
+  group('sdk', () {
+    final sdk = Export.of(
+      Inventory(
+        root: '/work/shop_app',
+        operations: [
+          _rest('GET', '/status', 'lib/status.dart', 3, baseUrl: 'https://status.example.org'),
+          const Operation(
+            method: 'GET',
+            path: 'users/{id}',
+            client: 'firestore',
+            location: SourceLocation('lib/users.dart', 4, 3),
+            confidence: Confidence.resolved,
+          ),
+        ],
+        stats: const ScanStats(files: 2, filesResolved: 2, rounds: 1, wrappers: 0, elapsed: Duration.zero),
+      ),
+    );
+
+    test('calls through a backend SDK are written as comments only', () {
+      expect(sdk.calls.map((c) => c.title), ['GET /status']);
+      expect(sdk.sdk.single.path, 'users/{id}');
+      final lines = [
+        '# Not exported: sent through a backend SDK, not as plain HTTP.',
+        '# GET firestore:users/{id} lib/users.dart:4',
+      ];
+      expect(renderHttpFile(sdk), contains(lines.join('\n')));
+      expect(renderMockClient(sdk), contains('// GET firestore:users/{id} lib/users.dart:4'));
+      expect(renderPostman(sdk), contains('- GET firestore:users/{id} lib/users.dart:4'));
+    });
+  });
+
   group('calls', () {
     test('exports each call once and keeps the unresolved ones apart', () {
       expect(export.name, 'shop_app');

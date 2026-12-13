@@ -61,4 +61,20 @@ void main() {
     );
     expect(shortLocation(const SourceLocation('lib/api.dart', 5, 1)), 'api.dart:5');
   });
+
+  test('groups calls through a backend SDK under its name', () {
+    final sdk = Inventory(
+      root: '/work/my_app',
+      operations: [
+        _op('GET', 'users/{id}', 'lib/users.dart', 4, client: 'firestore'),
+        _op('SELECT', 'orders', 'lib/orders.dart', 8, client: 'supabase'),
+        _op('CALL', 'sendInvite', 'lib/invite.dart', 2, client: 'functions'),
+      ],
+      stats: const ScanStats(files: 3, filesResolved: 3, rounds: 1, wrappers: 0, elapsed: Duration(seconds: 1)),
+    );
+    final text = renderListing(sdk, style: const Style(width: 100));
+    expect(text, contains('\nFirestore  1\n  GET     users/{id}'));
+    expect(text, contains('\nSupabase  1\n  SELECT  orders'));
+    expect(text, contains('\nCloud Functions  1\n  CALL    sendInvite'));
+  });
 }

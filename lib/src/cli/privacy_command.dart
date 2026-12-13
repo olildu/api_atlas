@@ -61,7 +61,9 @@ A starting point for the store privacy forms, not legal advice. --md for a repor
             'own. GraphQL operations without a known endpoint count the same way.',
         'Every other host is third-party. Its vendor comes from a built-in table of domains (Firebase, Sentry, '
             'Stripe, Mixpanel and others); a host the table doesn\'t know is listed with an unknown vendor. Hosts '
-            'in `exclude_hosts` are listed too, without calls, since the scan leaves their calls out.',
+            'in `exclude_hosts` are listed too, without calls, since the scan leaves their calls out. Calls '
+            'through the Supabase, Firestore and Cloud Functions SDKs are listed under those names, as Supabase '
+            'and Google (Firebase).',
         'Each host shows its methods and where it is called from. `--md` and `--json` list every call. The '
             'output above is from the `example/` app, which has no `api_atlas.yaml`: with '
             '`first_party_hosts: [example.com]` its host would be listed as first-party.',

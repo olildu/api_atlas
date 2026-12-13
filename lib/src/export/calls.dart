@@ -36,14 +36,19 @@ class ExportCall {
 /// The inventory as test material: the calls that can be sent, once each,
 /// and the ones whose method or URL is only known at runtime.
 class Export {
-  Export._(this.name, this.calls, this.unresolved, this.variables);
+  Export._(this.name, this.calls, this.unresolved, this.sdk, this.variables);
 
   factory Export.of(Inventory inventory) {
     final names = _Names();
     final grouped = <String, List<Operation>>{};
     final bases = <String, String>{};
     final unresolved = <Operation>[];
+    final sdk = <Operation>[];
     for (final op in inventory.operations) {
+      if (op.isSdk) {
+        sdk.add(op);
+        continue;
+      }
       if (!_canSend(op)) {
         unresolved.add(op);
         continue;
@@ -90,7 +95,7 @@ class Export {
         variables.putIfAbsent(name, () => '');
       }
     }
-    return Export._(p.basename(inventory.root), calls, unresolved, variables);
+    return Export._(p.basename(inventory.root), calls, unresolved, sdk, variables);
   }
 
   /// The scanned project's folder name.
@@ -100,6 +105,13 @@ class Export {
 
   /// Calls left out because their method or URL is only known at runtime.
   final List<Operation> unresolved;
+
+  /// Calls left out because they go through a backend SDK, such as a
+  /// Firestore read, rather than as a plain HTTP request.
+  final List<Operation> sdk;
+
+  /// Calls written as comments only.
+  int get left => unresolved.length + sdk.length;
 
   /// Variable names and their values, empty when the reader has to fill
   /// them in. Base URLs and endpoints come first, then path parameters.

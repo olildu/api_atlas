@@ -72,8 +72,10 @@ String renderListing(Inventory inventory, {Style style = Style.plain}) {
 }
 
 /// The heading a call is listed under: its base URL, `GraphQL` (with the
-/// endpoint when known), or a note that the code doesn't say.
+/// endpoint when known), the SDK it goes through, or a note that the code
+/// doesn't say.
 String _backend(Operation op) {
+  if (sdkClients[op.client] case final sdk?) return sdk;
   if (op.isGraphql) return op.baseUrl == null ? 'GraphQL' : 'GraphQL  ${op.baseUrl}';
   return op.baseUrl ?? 'Base URL set at runtime';
 }

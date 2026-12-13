@@ -68,6 +68,14 @@ const vendorDomains = <String, String>{
   'ipinfo.io': 'IPinfo',
 };
 
+/// Who runs the backend each SDK client reaches. Its calls are always third
+/// party: the data goes to the vendor, whoever owns the project.
+const sdkClientVendors = <String, String>{
+  'supabase': 'Supabase',
+  'firestore': 'Google (Firebase)',
+  'functions': 'Google (Firebase)',
+};
+
 /// A package known to collect data, and what it usually collects. The
 /// categories follow the wording of the store forms loosely; check each
 /// vendor's own disclosure for the exact list.

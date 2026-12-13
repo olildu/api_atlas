@@ -65,6 +65,14 @@ String renderMockClient(Export export) {
       out.writeln('// ${unresolvedLine(op)}');
     }
   }
+  if (export.sdk.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln('// Not mocked: sent through a backend SDK, not as plain HTTP.');
+    for (final op in export.sdk) {
+      out.writeln('// ${sdkLine(op)}');
+    }
+  }
   return out.toString();
 }
 

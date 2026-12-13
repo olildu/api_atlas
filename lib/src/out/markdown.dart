@@ -24,7 +24,12 @@ String renderMarkdown(Inventory inventory) {
       ..writeln('| Method | Path | Where | Via |')
       ..writeln('| --- | --- | --- | --- |');
     for (final op in resolved) {
-      _writeRow(buffer, [op.method, _code(op.path), _code('${op.location}'), _code(op.via.firstOrNull)]);
+      _writeRow(buffer, [
+        op.method,
+        _code(op.isSdk ? op.target : op.path),
+        _code('${op.location}'),
+        _code(op.via.firstOrNull),
+      ]);
     }
   }
 

@@ -20,6 +20,11 @@ String renderPostman(Export export) {
       'Not exported: the method or URL is only known at runtime.',
       for (final op in export.unresolved) '- ${unresolvedLine(op)}',
     ],
+    if (export.sdk.isNotEmpty) ...[
+      '',
+      'Not exported: sent through a backend SDK, not as plain HTTP.',
+      for (final op in export.sdk) '- ${sdkLine(op)}',
+    ],
   ].join('\n');
 
   final collection = {

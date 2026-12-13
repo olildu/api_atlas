@@ -60,7 +60,8 @@ Scanned 1 file in 0.5 s.''',
     guides: [
       DocGuide('Reading the list', [
         'On a terminal, calls are grouped under the backend they go to, busiest first: a base URL, '
-            '`GraphQL`, or `Base URL set at runtime` when the code only builds the path. Each row is one '
+            '`GraphQL`, `Supabase`, `Firestore` or `Cloud Functions` for calls through those SDKs, or `Base URL set '
+            'at runtime` when the code only builds the path. Each row is one '
             'endpoint: the method, the path, where it is sent from and the first wrapper it goes through. The '
             'same call made from several places is one row with `+N` after its location. Path parameters '
             "become placeholders, so `'/v1/orders/\$id'` is listed as `/v1/orders/{id}`. The output above is "
@@ -77,7 +78,8 @@ Scanned 1 file in 0.5 s.''',
             '`heuristic`. The top-level `schema` number changes when the format changes in a way that could '
             'break a reader.',
         '`--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and '
-            'methods. Calls without a known base URL are grouped as `(relative)`.',
+            'methods. Calls without a known base URL are grouped as `(relative)`, and calls through a backend '
+            'SDK as `(supabase)`, `(firestore)` or `(functions)`.',
       ]),
     ],
   );

@@ -36,6 +36,21 @@ final _operations = [
 ];
 
 void main() {
+  test('calls through a backend SDK go to its vendor', () {
+    final hosts = {
+      for (final h in classifyHosts([
+        _op('SELECT', 'orders', 'lib/orders.dart', 3, client: 'supabase'),
+        _op('GET', 'users/{id}', 'lib/users.dart', 4, client: 'firestore'),
+        _op('CALL', 'sendInvite', 'lib/invite.dart', 5, client: 'functions'),
+      ]))
+        h.name: h,
+    };
+    expect(hosts['Supabase']!.vendor, 'Supabase');
+    expect(hosts['Firestore']!.vendor, 'Google (Firebase)');
+    expect(hosts['Cloud Functions']!.vendor, 'Google (Firebase)');
+    expect(hosts.values.every((h) => !h.isFirstParty), isTrue);
+  });
+
   group('classifyHosts', () {
     final hosts = {
       for (final h in classifyHosts(

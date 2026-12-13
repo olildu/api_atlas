@@ -61,7 +61,7 @@ Scanned 1 file in 0.5 s.
 
 ### Reading the list
 
-On a terminal, calls are grouped under the backend they go to, busiest first: a base URL, `GraphQL`, or `Base URL set at runtime` when the code only builds the path. Each row is one endpoint: the method, the path, where it is sent from and the first wrapper it goes through. The same call made from several places is one row with `+N` after its location. Path parameters become placeholders, so `'/v1/orders/$id'` is listed as `/v1/orders/{id}`. The output above is from the `example/` app in the repository.
+On a terminal, calls are grouped under the backend they go to, busiest first: a base URL, `GraphQL`, `Supabase`, `Firestore` or `Cloud Functions` for calls through those SDKs, or `Base URL set at runtime` when the code only builds the path. Each row is one endpoint: the method, the path, where it is sent from and the first wrapper it goes through. The same call made from several places is one row with `+N` after its location. Path parameters become placeholders, so `'/v1/orders/$id'` is listed as `/v1/orders/{id}`. The output above is from the `example/` app in the repository.
 
 A call whose URL is only known at runtime, such as one read from a server response, is marked with `?` and listed last in its group. `--json` and `--md` include the code that builds the URL.
 
@@ -71,7 +71,7 @@ When stdout is not a terminal, as in a pipe or with `-o`, the list is flat inste
 
 `--json` prints every call with its client, enclosing member, full wrapper chain and a confidence level: `resolved`, `inferred` (a wrapper was assumed to pass the URL through unchanged) or `heuristic`. The top-level `schema` number changes when the format changes in a way that could break a reader.
 
-`--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and methods. Calls without a known base URL are grouped as `(relative)`.
+`--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and methods. Calls without a known base URL are grouped as `(relative)`, and calls through a backend SDK as `(supabase)`, `(firestore)` or `(functions)`.
 
 <a id="cmd-check"></a>
 
@@ -134,7 +134,7 @@ A failure reads like `users.emial: User has no emial`, with the operation and wh
 
 By default only calls to the hosts named in the spec's `servers` are checked; calls to other hosts are counted and skipped. Pass `--host` (more than once if needed) when the spec names no servers or the wrong ones. Calls whose base URL is not known are always checked.
 
-Calls whose method or path couldn't be worked out are listed under `Couldn't check` and never fail the run.
+Calls whose method or path couldn't be worked out are listed under `Couldn't check` and never fail the run. Supabase, Firestore and Cloud Functions calls are not in an OpenAPI spec and are skipped.
 
 <a id="cmd-diff"></a>
 
@@ -444,7 +444,7 @@ A starting point for the store privacy forms, not legal advice. --md for a repor
 
 A host is first-party when it is listed in `first_party_hosts` in `api_atlas.yaml`, which also covers its subdomains, or when the code never names it: a call whose base URL is set at runtime, such as `{baseUrl}`, goes to whatever backend the app is configured with, and that is taken to be the app's own. GraphQL operations without a known endpoint count the same way.
 
-Every other host is third-party. Its vendor comes from a built-in table of domains (Firebase, Sentry, Stripe, Mixpanel and others); a host the table doesn't know is listed with an unknown vendor. Hosts in `exclude_hosts` are listed too, without calls, since the scan leaves their calls out.
+Every other host is third-party. Its vendor comes from a built-in table of domains (Firebase, Sentry, Stripe, Mixpanel and others); a host the table doesn't know is listed with an unknown vendor. Hosts in `exclude_hosts` are listed too, without calls, since the scan leaves their calls out. Calls through the Supabase, Firestore and Cloud Functions SDKs are listed under those names, as Supabase and Google (Firebase).
 
 Each host shows its methods and where it is called from. `--md` and `--json` list every call. The output above is from the `example/` app, which has no `api_atlas.yaml`: with `first_party_hosts: [example.com]` its host would be listed as first-party.
 
@@ -507,7 +507,7 @@ GET {{apiExample}}/v1/orders/{{id}}
 
 A call made from several places is exported once, with every place it is made from in a comment. Each base URL becomes a variable named after its host, filled in, as `@apiExample` in the example above. A base URL the app reads at runtime, listed as `{BASE_API_URL}`, becomes an empty `BASE_API_URL` variable, and calls with no base URL in the code share an empty `baseUrl`. Path parameters become empty variables too: `/v1/orders/{id}` is sent to `/v1/orders/{{id}}`.
 
-GraphQL operations are sent as a POST to `{{graphqlEndpoint}}` with the document the app sends as the query. In a Postman collection they use the GraphQL body mode. Calls whose method or URL is only known at runtime are not requests: they are listed at the end, or in the collection description, with the code that builds the URL.
+GraphQL operations are sent as a POST to `{{graphqlEndpoint}}` with the document the app sends as the query. In a Postman collection they use the GraphQL body mode. Calls whose method or URL is only known at runtime are not requests: they are listed at the end, or in the collection description, with the code that builds the URL. Supabase, Firestore and Cloud Functions calls go through their SDKs rather than plain HTTP, so they are listed the same way.
 
 The output above is from the `example/` app in the repository. Request bodies are an empty JSON object; api_atlas reads URLs, not payloads.
 

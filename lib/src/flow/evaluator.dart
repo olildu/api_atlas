@@ -4,6 +4,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 
+import '../clients/clients.dart';
 import '../clients/graphql_codegen.dart';
 import '../clients/graphql_document.dart';
 import 'ids.dart';
@@ -369,6 +370,36 @@ class Evaluator {
     return id == null ? null : Template([VarRef(id)]);
   }
 
+  /// Firestore references, Supabase tables and callable functions stand for
+  /// their path: `collection('users').doc(id)` is `users/{id}`, and a query
+  /// built on a reference keeps its path.
+  Template? _sdkPath(MethodInvocation e, ExecutableElement callee) {
+    final first = e.argumentList.arguments.where((a) => a is! NamedArgument).firstOrNull?.argumentExpression;
+    Template? segment() => first == null ? null : _segment(first);
+    Template? under(Template? child) => _concat([eval(e.target), Template.text('/'), child]);
+    return switch ((sdkClientOf(callee), callee.enclosingElement?.name, e.methodName.name)) {
+      ('firestore', 'FirebaseFirestore', 'collection' || 'doc' || 'collectionGroup') => segment(),
+      ('firestore', 'DocumentReference', 'collection') => under(segment()),
+      ('firestore', 'CollectionReference', 'doc') => under(first == null ? Template.hole('id') : segment()),
+      ('firestore', _, 'where' || 'orderBy' || 'limit' || 'limitToLast' || 'startAt' || 'startAfter') ||
+      (
+        'firestore',
+        _,
+        'startAtDocument' || 'startAfterDocument' || 'endAt' || 'endBefore' || 'withConverter',
+      ) => eval(e.target),
+      ('supabase', _, 'from') => segment(),
+      ('functions', 'FirebaseFunctions', 'httpsCallable') => segment(),
+      _ => null,
+    };
+  }
+
+  /// A path segment: its value when it can be followed, else a placeholder
+  /// named after it.
+  Template _segment(Expression e) {
+    final value = eval(e);
+    return value != null && !value.isOpaque ? value : Template.hole(holeName(e));
+  }
+
   /// What a closure returns: one alternative per `return`. Null unless every
   /// one can be followed.
   Template? result(FunctionExpression function) => _oneOf(returnedExpressions(function.body));
@@ -377,6 +408,7 @@ class Evaluator {
     final callee = e.methodName.element;
     final name = e.methodName.name;
     if (_lookup(callee, e.typeArgumentTypes, e.argumentList) case final value?) return value;
+    if (callee is ExecutableElement && sdkClientOf(callee) != null) return _sdkPath(e, callee);
     if (callee is ExecutableElement && isRiverpodRead(callee)) {
       return eval(e.argumentList.arguments.firstOrNull?.argumentExpression);
     }
