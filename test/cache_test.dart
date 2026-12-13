@@ -83,9 +83,11 @@ void main() {
       expect(changed.inventory.operations, isEmpty);
     });
 
-    test('is not read by another version of the tool', () async {
+    test('is not read by another version of the tool, nor are its facts', () async {
       await run();
-      expect((await run(cache: ScanCache(cacheDir, version: '99.0.0'))).fromCache, isFalse);
+      final other = await run(cache: ScanCache(cacheDir, version: '99.0.0'));
+      expect(other.fromCache, isFalse);
+      expect(other.inventory.stats.filesCached, 0);
     });
 
     test('is not shared between caller depths', () async {
@@ -334,6 +336,14 @@ void main() {
         final cached = await _scan(dir, ScanCache(cacheDir), callerDepth: depth);
         expect(cached.fromCache, isTrue);
         expect(_json(cached.inventory), _json(uncached.inventory));
+
+        // Without the saved scan, every file's facts come from the cache.
+        for (final entry in _entries(cacheDir)) {
+          entry.deleteSync();
+        }
+        final fromFacts = await _scan(dir, ScanCache(cacheDir), callerDepth: depth);
+        expect(fromFacts.inventory.stats.filesCached, fromFacts.inventory.stats.filesResolved);
+        expect(_json(fromFacts.inventory), _json(uncached.inventory));
       });
     }
   });
