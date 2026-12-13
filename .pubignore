@@ -11,6 +11,7 @@ brag-output/
 .claude-plugin/
 .codex-plugin/
 .github/
+.pre-commit-hooks.yaml
 action.yml
 benchmark/
 docs/
