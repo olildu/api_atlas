@@ -12,6 +12,8 @@ import 'package:analyzer/src/dart/analysis/file_byte_store.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
+import 'cache/saved_scan.dart';
+import 'cache/scan_cache.dart';
 import 'flow/call_graph.dart';
 import 'flow/extractor.dart';
 import 'flow/facts.dart';
@@ -31,9 +33,35 @@ import 'workspace/workspace.dart';
 /// With [callerDepth], files that call the members sending requests are
 /// resolved too, up to that many calls away, and the result carries a
 /// [CallGraph]. They only add to the graph, never to the operations.
-Future<Inventory> scan(Workspace workspace, {void Function(String status)? onProgress, int callerDepth = 0}) async {
+///
+/// With a [cache], a scan of the same files with the same settings is read
+/// back from it instead.
+Future<Inventory> scan(
+  Workspace workspace, {
+  void Function(String status)? onProgress,
+  int callerDepth = 0,
+  ScanCache? cache,
+}) async {
   final stopwatch = Stopwatch()..start();
   final sdk = findSdk(workspace);
+  String relative(String file) => _displayPath(file, workspace);
+  final saved = cache == null ? null : SavedScan(cache, workspace, sdk: sdk, callerDepth: callerDepth);
+  if (saved?.load(relative: relative) case final inventory?) {
+    final stats = inventory.stats;
+    return Inventory(
+      root: inventory.root,
+      operations: inventory.operations,
+      stats: ScanStats(
+        files: stats.files,
+        filesResolved: stats.filesResolved,
+        rounds: stats.rounds,
+        wrappers: stats.wrappers,
+        elapsed: stopwatch.elapsed,
+      ),
+      calls: inventory.calls,
+    );
+  }
+
   final byteStore = EvictingFileByteStore(_cacheDir(), 512 * 1024 * 1024);
   // Packages from the pub cache have no package config of their own, so
   // they get a collection that resolves them with the app's.
@@ -61,7 +89,6 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
   final index = TokenIndex(files);
   final isWorkspace = _workspaceMatcher(workspace);
   final solver = Solver();
-  String relative(String file) => _displayPath(file, workspace);
   final graph = callerDepth > 0 ? CallGraph(relative: relative) : null;
 
   final resolved = <String>{};
@@ -127,7 +154,7 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
     await collection.dispose();
   }
 
-  return Inventory(
+  final inventory = Inventory(
     root: workspace.root,
     operations: operations,
     stats: ScanStats(
@@ -139,6 +166,8 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
     ),
     calls: graph,
   );
+  saved?.save(inventory);
+  return inventory;
 }
 
 /// A file of the scanned project, relative to its root. A file of a package
@@ -157,13 +186,7 @@ String _displayPath(String file, Workspace workspace) {
 /// them on disk instead of in memory is most of what keeps a scan small, and
 /// makes the second scan of a project much faster.
 String _cacheDir() {
-  final env = Platform.environment;
-  final base =
-      env['API_ATLAS_CACHE'] ??
-      (Platform.isWindows
-          ? p.join(env['LOCALAPPDATA'] ?? Directory.systemTemp.path, 'api_atlas')
-          : p.join(env['XDG_CACHE_HOME'] ?? p.join(env['HOME'] ?? Directory.systemTemp.path, '.cache'), 'api_atlas'));
-  final dir = Directory(p.join(base, 'analyzer'))..createSync(recursive: true);
+  final dir = Directory(p.join(cacheRoot(), 'analyzer'))..createSync(recursive: true);
   return dir.path;
 }
 

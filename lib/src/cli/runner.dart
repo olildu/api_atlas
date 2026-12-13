@@ -1,6 +1,7 @@
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 
+import '../cache/scan_cache.dart';
 import '../diff/base_ref.dart';
 import '../inventory/inventory.dart';
 import '../scan.dart';
@@ -28,8 +29,10 @@ typedef CallerScanner = Future<Inventory> Function(String path, {required int ca
 /// Finds the packages and settings of the workspace at a path.
 typedef WorkspaceLoader = Future<Workspace> Function(String path);
 
+/// Scans the workspace at [path], reading the scan back from the disk cache
+/// when nothing changed since it was saved.
 Future<Inventory> scanPath(String path, {void Function(String status)? onProgress, int callerDepth = 0}) async =>
-    scan(await loadWorkspace(path), onProgress: onProgress, callerDepth: callerDepth);
+    scan(await loadWorkspace(path), onProgress: onProgress, callerDepth: callerDepth, cache: ScanCache.standard());
 
 class AtlasRunner extends CommandRunner<int> {
   AtlasRunner({

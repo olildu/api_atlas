@@ -132,6 +132,39 @@ final class Template {
 
   @override
   String toString() => render();
+
+  /// Each part: a string for text, or a map naming its kind.
+  List<Object?> toJson() => [
+    for (final part in parts)
+      switch (part) {
+        Text(:final value) => value,
+        Hole(:final name, :final opaque) => {'hole': name, if (opaque) 'opaque': true},
+        Param(:final id, :final name) => {'param': id, 'name': name},
+        VarRef(:final id) => {'var': id},
+        Call(:final callee, :final args) => {
+          'call': callee,
+          'args': {for (final MapEntry(:key, :value) in args.entries) key: value.toJson()},
+        },
+        Choice(:final options) => {
+          'oneOf': [for (final o in options) o.toJson()],
+        },
+      },
+  ];
+
+  factory Template.fromJson(Object? json) => Template([
+    for (final part in json as List)
+      switch (part) {
+        final String value => Text(value),
+        {'hole': final String name} => Hole(name, opaque: part['opaque'] == true),
+        {'param': final String id, 'name': final String name} => Param(id, name),
+        {'var': final String id} => VarRef(id),
+        {'call': final String callee, 'args': final Map<String, Object?> args} => Call(callee, {
+          for (final MapEntry(:key, :value) in args.entries) key: Template.fromJson(value),
+        }),
+        {'oneOf': final List<Object?> options} => Choice([for (final o in options) Template.fromJson(o)]),
+        _ => throw FormatException('Unknown template part $part'),
+      },
+  ]);
 }
 
 sealed class Part {
