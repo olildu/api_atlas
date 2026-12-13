@@ -12,6 +12,7 @@ class ScanStats {
     required this.rounds,
     required this.wrappers,
     required this.elapsed,
+    this.filesCached = 0,
   });
 
   /// Dart files under the scanned packages' `lib/` folders.
@@ -26,6 +27,10 @@ class ScanStats {
   final int wrappers;
 
   final Duration elapsed;
+
+  /// Of [filesResolved], those whose findings were read from the disk cache
+  /// instead. Not part of the JSON.
+  final int filesCached;
 
   factory ScanStats.fromJson(Map<String, Object?> json) => ScanStats(
     files: json['files'] as int,

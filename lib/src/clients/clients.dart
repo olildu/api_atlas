@@ -53,6 +53,30 @@ class ClientCall {
   /// The GraphQL document the API always sends, as with graphql_codegen's
   /// `client.query$GetUser()`.
   final String? document;
+
+  factory ClientCall.fromJson(Map<String, Object?> json) => ClientCall(
+    client: json['client'] as String,
+    urlParam: json['urlParam'] as String,
+    methodParam: json['methodParam'] as String?,
+    method: json['method'] as String?,
+    urlField: json['urlField'] as String?,
+    methodField: json['methodField'] as String?,
+    defaultMethod: json['defaultMethod'] as String?,
+    document: json['document'] as String?,
+    urlFromReceiver: json['urlFromReceiver'] == true,
+  );
+
+  Map<String, Object?> toJson() => {
+    'client': client,
+    'urlParam': urlParam,
+    'methodParam': ?methodParam,
+    'method': ?method,
+    'urlField': ?urlField,
+    'methodField': ?methodField,
+    'defaultMethod': ?defaultMethod,
+    'document': ?document,
+    if (urlFromReceiver) 'urlFromReceiver': true,
+  };
 }
 
 const _verbs = {'get', 'post', 'put', 'patch', 'delete', 'head'};

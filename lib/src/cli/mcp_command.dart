@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
+import '../cache/scan_cache.dart';
 import '../mcp/projects.dart';
 import '../mcp/server.dart';
 import '../mcp/tools.dart';
@@ -25,7 +26,8 @@ class McpCommand extends Command<int> implements Documented {
     why:
         'Agents with a shell can run the other commands directly. Use this when the agent has no shell, or '
         'when it asks many questions in a row: the server keeps each project scanned and scans it again only '
-        'when a Dart file changes.',
+        'when a Dart file changes. Those scans, and the first one after the server starts, read what they '
+        'can from the scans saved on disk (see `list`).',
     example: 'claude mcp add api_atlas -- api_atlas mcp',
     exampleOutput: '''
 # An agent calls list_calls with {"path": "example", "filter": "orders"}:
@@ -51,7 +53,7 @@ GET  https://api.example.com/v1/orders/{id}  lib/orders_api.dart:18  via ApiClie
 
   @override
   Future<int> run() async {
-    final projects = ProjectCache();
+    final projects = ProjectCache(disk: globalResults!.flag('no-cache') ? null : ScanCache.standard());
     final server = McpServer(atlasTools(projects));
     await server.serve(stdin.transform(utf8.decoder).transform(const LineSplitter()), stdout);
     return 0;

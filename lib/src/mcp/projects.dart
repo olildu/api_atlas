@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../cache/scan_cache.dart';
 import '../inventory/inventory.dart';
 import '../scan.dart';
 import '../workspace/loader.dart';
@@ -10,10 +11,15 @@ import '../workspace/workspace.dart';
 /// Scanned projects kept in memory, so an agent asking several questions in
 /// a row pays for one scan. A project is scanned again when a Dart file in it
 /// was added, removed or changed since.
+///
+/// With a [disk] cache, the first scan of a project, and each one after a
+/// change, reads what it can from the scans saved on disk.
 class ProjectCache {
-  ProjectCache({this.scanner = _scanWorkspace});
+  ProjectCache({this.scanner, this.disk});
 
-  final Future<Inventory> Function(Workspace workspace, {int callerDepth}) scanner;
+  /// Replaces [scan], for tests.
+  final Future<Inventory> Function(Workspace workspace, {int callerDepth})? scanner;
+  final ScanCache? disk;
   final _projects = <String, _Project>{};
 
   /// The scan of the project at [path]. With a [callerDepth], the scan also
@@ -26,7 +32,9 @@ class ProjectCache {
     if (cached != null && cached.fingerprint == fingerprint && cached.callerDepth >= callerDepth) {
       return cached.inventory;
     }
-    final inventory = await scanner(workspace, callerDepth: callerDepth);
+    final inventory =
+        await (scanner?.call(workspace, callerDepth: callerDepth) ??
+            scan(workspace, callerDepth: callerDepth, cache: disk));
     _projects[workspace.root] = _Project(inventory, fingerprint, callerDepth);
     return inventory;
   }
@@ -36,9 +44,6 @@ class ProjectCache {
   /// Forgets [path], or every project.
   void clear([String? path]) => path == null ? _projects.clear() : _projects.remove(p.normalize(p.absolute(path)));
 }
-
-Future<Inventory> _scanWorkspace(Workspace workspace, {int callerDepth = 0}) =>
-    scan(workspace, callerDepth: callerDepth);
 
 class _Project {
   _Project(this.inventory, this.fingerprint, this.callerDepth);

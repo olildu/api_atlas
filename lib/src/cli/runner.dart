@@ -1,6 +1,7 @@
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 
+import '../cache/scan_cache.dart';
 import '../diff/base_ref.dart';
 import '../inventory/inventory.dart';
 import '../scan.dart';
@@ -28,8 +29,19 @@ typedef CallerScanner = Future<Inventory> Function(String path, {required int ca
 /// Finds the packages and settings of the workspace at a path.
 typedef WorkspaceLoader = Future<Workspace> Function(String path);
 
-Future<Inventory> scanPath(String path, {void Function(String status)? onProgress, int callerDepth = 0}) async =>
-    scan(await loadWorkspace(path), onProgress: onProgress, callerDepth: callerDepth);
+/// Scans the workspace at [path]. With [cache], what can be is read back from
+/// the disk cache, unless `API_ATLAS_NO_CACHE` is set.
+Future<Inventory> scanPath(
+  String path, {
+  void Function(String status)? onProgress,
+  int callerDepth = 0,
+  bool cache = true,
+}) async => scan(
+  await loadWorkspace(path),
+  onProgress: onProgress,
+  callerDepth: callerDepth,
+  cache: cache ? ScanCache.standard() : null,
+);
 
 class AtlasRunner extends CommandRunner<int> {
   AtlasRunner({
@@ -43,28 +55,34 @@ class AtlasRunner extends CommandRunner<int> {
     final status = this.console.status;
     scanner ??= (path) async {
       try {
-        return await scanPath(path, onProgress: status.update);
+        return await scanPath(path, onProgress: status.update, cache: _cache);
       } finally {
         status.clear();
       }
     };
     refScanner ??= (path, ref) async {
       try {
-        return await scanAtRef(path, ref, onProgress: (s) => status.update('$s at $ref'));
+        return await scanAtRef(
+          path,
+          ref,
+          onProgress: (s) => status.update('$s at $ref'),
+          cache: _cache ? ScanCache.standard() : null,
+        );
       } finally {
         status.clear();
       }
     };
     callerScanner ??= (path, {required callerDepth}) async {
       try {
-        return await scanPath(path, onProgress: status.update, callerDepth: callerDepth);
+        return await scanPath(path, onProgress: status.update, callerDepth: callerDepth, cache: _cache);
       } finally {
         status.clear();
       }
     };
     argParser
       ..addFlag('version', negatable: false, help: 'Print the version.')
-      ..addFlag('verbose', abbr: 'v', negatable: false, help: 'Show stack traces for internal errors.');
+      ..addFlag('verbose', abbr: 'v', negatable: false, help: 'Show stack traces for internal errors.')
+      ..addFlag('no-cache', negatable: false, help: 'Scan from scratch, without reading or saving cached scans.');
     addCommand(ListCommand(this.console, scanner));
     addCommand(CheckCommand(this.console, scanner));
     addCommand(DiffCommand(this.console, scanner, refScanner));
@@ -77,6 +95,9 @@ class AtlasRunner extends CommandRunner<int> {
   }
 
   final Console console;
+
+  /// Off with `--no-cache`, read when a command runs.
+  var _cache = true;
 
   @override
   void printUsage() => console.out.writeln(usage);
@@ -94,6 +115,7 @@ class AtlasRunner extends CommandRunner<int> {
 
   @override
   Future<int?> runCommand(ArgResults topLevelResults) async {
+    _cache = !topLevelResults.flag('no-cache');
     if (topLevelResults.flag('version')) {
       console.out.writeln(packageVersion);
       return 0;

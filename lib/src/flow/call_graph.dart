@@ -54,6 +54,52 @@ class CallGraph {
     }
   }
 
+  /// Edges are written once and referred to by index, so a call that is both
+  /// a site and a caller's edge stays one object.
+  Map<String, Object?> toJson() {
+    final edges = <CallEdge>[];
+    final index = Map<CallEdge, int>.identity();
+    int indexOf(CallEdge edge) => index.putIfAbsent(edge, () {
+      edges.add(edge);
+      return edges.length - 1;
+    });
+    final sites = {for (final MapEntry(:key, :value) in _sites.entries) key: indexOf(value)};
+    final callers = {
+      for (final MapEntry(:key, :value) in _callers.entries) key: [for (final edge in value) indexOf(edge)],
+    };
+    return {
+      'edges': [for (final edge in edges) edge.toJson()],
+      'sites': sites,
+      'callers': callers,
+      'overridden': {for (final MapEntry(:key, :value) in _overridden.entries) key: value.toList()},
+      'memberClass': _memberClass,
+      'blocMentions': {for (final MapEntry(:key, :value) in _blocMentions.entries) key: value.toList()},
+      'classes': {for (final MapEntry(:key, :value) in classes.entries) key: value.toJson()},
+    };
+  }
+
+  factory CallGraph.fromJson(Map<String, Object?> json, {required String Function(String file) relative}) {
+    final graph = CallGraph(relative: relative);
+    final edges = [for (final e in json['edges'] as List) CallEdge.fromJson(e as Map<String, Object?>)];
+    for (final MapEntry(:key, :value) in (json['sites'] as Map<String, Object?>).entries) {
+      graph._sites[key] = edges[value as int];
+    }
+    for (final MapEntry(:key, :value) in (json['callers'] as Map<String, Object?>).entries) {
+      graph._callers[key] = [for (final i in value as List) edges[i as int]];
+    }
+    Map<String, Set<String>> sets(Object? json) => {
+      for (final MapEntry(:key, :value) in (json as Map<String, Object?>).entries)
+        key: {...(value as List).cast<String>()},
+    };
+    graph._overridden.addAll(sets(json['overridden']));
+    graph._memberClass.addAll((json['memberClass'] as Map<String, Object?>).cast<String, String>());
+    graph._blocMentions.addAll(sets(json['blocMentions']));
+    for (final MapEntry(:key, :value) in (json['classes'] as Map<String, Object?>).entries) {
+      graph.classes[key] = ClassFacts.fromJson(value as Map<String, Object?>);
+    }
+    return graph;
+  }
+
   /// The call written at [location], if it was a call to the workspace or a
   /// client.
   CallEdge? site(SourceLocation location) => _sites['$location:${location.column}'];
@@ -187,6 +233,27 @@ class CallEdge {
   final bool inClosure;
   final bool inLoop;
   final bool ignored;
+
+  factory CallEdge.fromJson(Map<String, Object?> json) => CallEdge(
+    caller: json['caller'] as String?,
+    callee: json['callee'] as String,
+    location: switch (json['location']) {
+      final Map<String, Object?> location => SourceLocation.fromJson(location),
+      _ => null,
+    },
+    inClosure: json['inClosure'] == true,
+    inLoop: json['inLoop'] == true,
+    ignored: json['ignored'] == true,
+  );
+
+  Map<String, Object?> toJson() => {
+    'caller': ?caller,
+    'callee': callee,
+    'location': ?location?.toJson(),
+    if (inClosure) 'inClosure': true,
+    if (inLoop) 'inLoop': true,
+    if (ignored) 'ignored': true,
+  };
 }
 
 /// A widget, or a Bloc when no widget was reached, that leads to a call.

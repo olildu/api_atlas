@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:analyzer/dart/analysis/analysis_context.dart';
@@ -8,10 +9,15 @@ import 'package:analyzer/dart/element/element.dart';
 // ignore: implementation_imports
 import 'package:analyzer/src/dart/analysis/analysis_context_collection.dart';
 // ignore: implementation_imports
+import 'package:analyzer/src/dart/analysis/driver_based_analysis_context.dart';
+// ignore: implementation_imports
 import 'package:analyzer/src/dart/analysis/file_byte_store.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
+import 'cache/saved_facts.dart';
+import 'cache/saved_scan.dart';
+import 'cache/scan_cache.dart';
 import 'clients/graphql_codegen.dart';
 import 'flow/call_graph.dart';
 import 'flow/extractor.dart';
@@ -33,9 +39,36 @@ import 'workspace/workspace.dart';
 /// With [callerDepth], files that call the members sending requests are
 /// resolved too, up to that many calls away, and the result carries a
 /// [CallGraph]. They only add to the graph, never to the operations.
-Future<Inventory> scan(Workspace workspace, {void Function(String status)? onProgress, int callerDepth = 0}) async {
+///
+/// With a [cache], a scan of the same files with the same settings is read
+/// back from it instead.
+Future<Inventory> scan(
+  Workspace workspace, {
+  void Function(String status)? onProgress,
+  int callerDepth = 0,
+  ScanCache? cache,
+}) async {
   final stopwatch = Stopwatch()..start();
   final sdk = findSdk(workspace);
+  String relative(String file) => _displayPath(file, workspace);
+  final saved = cache == null ? null : SavedScan(cache, workspace, sdk: sdk, callerDepth: callerDepth);
+  if (saved?.load(relative: relative) case final inventory?) {
+    final stats = inventory.stats;
+    return Inventory(
+      root: inventory.root,
+      operations: inventory.operations,
+      stats: ScanStats(
+        files: stats.files,
+        filesResolved: stats.filesResolved,
+        rounds: stats.rounds,
+        wrappers: stats.wrappers,
+        elapsed: stopwatch.elapsed,
+        filesCached: stats.filesResolved,
+      ),
+      calls: inventory.calls,
+    );
+  }
+
   final byteStore = EvictingFileByteStore(_cacheDir(), 512 * 1024 * 1024);
   // Packages from the pub cache have no package config of their own, so
   // they get a collection that resolves them with the app's.
@@ -62,8 +95,35 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
   }
   final index = TokenIndex(files);
   final isWorkspace = _workspaceMatcher(workspace);
+  final savedFacts = saved == null
+      ? null
+      : SavedFacts(
+          cache!,
+          workspace,
+          sdk: sdk,
+          hashes: saved.hashes,
+          apiSignatureOf: (file) => switch (contexts[file]) {
+            final context? => _apiSignature(context, file),
+            null => null,
+          },
+        );
+
+  /// Facts of [file], from the cache when nothing they depend on changed.
+  Future<FileFacts?> factsOf(String file) async {
+    if (savedFacts?.unchanged(file) case final facts?) return facts;
+    final context = contexts[file]!;
+    final key = savedFacts == null ? null : _factsKey(context, file);
+    if (key != null) {
+      if (savedFacts!.get(file, key) case final facts?) return facts;
+    }
+    final result = await context.currentSession.getResolvedUnit(file);
+    if (result is! ResolvedUnitResult) return null;
+    final facts = extractFacts(result, isWorkspace: isWorkspace);
+    if (key != null) savedFacts!.put(file, key, facts);
+    return facts;
+  }
+
   final solver = Solver();
-  String relative(String file) => _displayPath(file, workspace);
   final graph = callerDepth > 0 ? CallGraph(relative: relative) : null;
 
   final resolved = <String>{};
@@ -77,9 +137,8 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
       onProgress?.call(
         'Reading ${p.basename(workspace.root)}: ${resolved.length + ++done} of ${index.files.length} files',
       );
-      final result = await contexts[file]!.currentSession.getResolvedUnit(file);
-      if (result is! ResolvedUnitResult) continue;
-      final facts = extractFacts(result, isWorkspace: isWorkspace);
+      final facts = await factsOf(file);
+      if (facts == null) continue;
       solver.add(facts);
       graph?.add(facts);
       referenced.addAll(facts.references);
@@ -121,17 +180,21 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
       var done = 0;
       for (final file in more) {
         onProgress?.call('Following callers: ${++done} of ${more.length} files');
-        final result = await contexts[file]!.currentSession.getResolvedUnit(file);
-        if (result is ResolvedUnitResult) graph.add(extractFacts(result, isWorkspace: isWorkspace));
+        if (await factsOf(file) case final facts?) graph.add(facts);
       }
       resolved.addAll(more);
     }
   }
+  // Needs the analyzer, for the API of files that weren't looked at.
+  savedFacts?.save();
   for (final collection in collections) {
     await collection.dispose();
   }
+  if (Platform.environment['API_ATLAS_DEBUG'] != null && savedFacts != null) {
+    stderr.writeln('facts of ${savedFacts.found} of ${resolved.length} files read from the cache');
+  }
 
-  return Inventory(
+  final inventory = Inventory(
     root: workspace.root,
     operations: operations,
     stats: ScanStats(
@@ -140,9 +203,33 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
       rounds: rounds,
       wrappers: solver.wrappers.length,
       elapsed: stopwatch.elapsed,
+      filesCached: savedFacts?.found ?? 0,
     ),
     calls: graph,
   );
+  saved?.save(inventory);
+  return inventory;
+}
+
+/// What the facts of [file] depend on: its content, and the API of its
+/// library and of every library that one imports, directly or not, as the
+/// analyzer tracks it to decide what to relink. A body edited elsewhere
+/// leaves it alone; a renamed method, a new supertype or a changed constant
+/// changes it for every file that can see the change. Null for a part whose
+/// library is unknown, which is always resolved.
+String? _factsKey(AnalysisContext context, String file) {
+  if (context is! DriverBasedAnalysisContext) return null;
+  final state = context.driver.fsState.getFileForPath(file);
+  final library = state.kind.library;
+  if (library == null) return null;
+  return '${state.contentHash} ${library.libraryCycle.apiSignature}';
+}
+
+/// The API signature of [file] alone: its declarations and directives,
+/// without function bodies.
+String? _apiSignature(AnalysisContext context, String file) {
+  if (context is! DriverBasedAnalysisContext) return null;
+  return base64.encode(context.driver.fsState.getFileForPath(file).apiSignature);
 }
 
 /// A file of the scanned project, relative to its root. A file of a package
@@ -161,13 +248,7 @@ String _displayPath(String file, Workspace workspace) {
 /// them on disk instead of in memory is most of what keeps a scan small, and
 /// makes the second scan of a project much faster.
 String _cacheDir() {
-  final env = Platform.environment;
-  final base =
-      env['API_ATLAS_CACHE'] ??
-      (Platform.isWindows
-          ? p.join(env['LOCALAPPDATA'] ?? Directory.systemTemp.path, 'api_atlas')
-          : p.join(env['XDG_CACHE_HOME'] ?? p.join(env['HOME'] ?? Directory.systemTemp.path, '.cache'), 'api_atlas'));
-  final dir = Directory(p.join(base, 'analyzer'))..createSync(recursive: true);
+  final dir = Directory(p.join(cacheRoot(), 'analyzer'))..createSync(recursive: true);
   return dir.path;
 }
 
