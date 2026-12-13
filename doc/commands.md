@@ -99,8 +99,9 @@ api_atlas check [path] (--openapi <file> | --graphql-schema <file>)
 | `--openapi <file>` | OpenAPI 3 or Swagger 2 spec, in YAML or JSON. |
 | `--graphql-schema <file>` | GraphQL schema, as SDL or an introspection result in JSON. |
 | `--host <host>` | Host the spec describes. Calls to other hosts are skipped. Defaults to the spec's servers. Can be given more than once. |
-| `--json` | Print JSON (versioned schema). |
-| `--md` | Print a Markdown report. |
+| `--format <format>` | Output format. github prints one GitHub Actions annotation per call that fails the check. One of: `text`, `json`, `md`, `github`. |
+| `--json` | Print JSON (versioned schema). Same as --format json. |
+| `--md` | Print a Markdown report. Same as --format md. |
 | `-o, --output <file>` | Write to a file instead of stdout. |
 
 ### Example
@@ -146,6 +147,12 @@ By default only calls to the hosts named in the spec's `servers` are checked; ca
 Calls whose method or path couldn't be worked out are listed under `Couldn't check` and never fail the run. Supabase, Firestore and Cloud Functions calls are not in an OpenAPI spec and are skipped.
 
 The `--json` output, with the GraphQL results under `graphql`, is described by the JSON Schema in [`doc/schemas/check.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/check.schema.json).
+
+### GitHub annotations
+
+`--format github` prints an `::error` annotation at each call that fails the check, such as `::error file=lib/orders_api.dart,line=20,col=5,title=api_atlas check::POST /v1/orders: the spec allows GET on this path.` Spec operations and GraphQL root fields nothing uses have no line to point at, so each list goes in one `::notice` at the end.
+
+Paths are relative to the git checkout holding the project, so `api_atlas check app --openapi openapi.yaml --format github` points at `app/lib/...`. `--json` and `--md` are short for `--format json` and `--format md`.
 
 <a id="cmd-diff"></a>
 
@@ -345,7 +352,9 @@ api_atlas lint [path]
 
 | Option | Description |
 |---|---|
-| `--json` | Print JSON (versioned schema). |
+| `--format <format>` | Output format. github prints one GitHub Actions annotation per finding. One of: `text`, `json`, `md`, `github`. |
+| `--json` | Print JSON (versioned schema). Same as --format json. |
+| `--md` | Print Markdown for a pull-request comment. Same as --format md. |
 | `-o, --output <file>` | Write to a file instead of stdout. |
 | `--fail-on <severity>` | Exit with 1 when a finding is this severe or more. One of: `error`, `warning`, `info`. Default: `error`. |
 
@@ -421,6 +430,12 @@ Put `// api_atlas: ignore` at the end of the line, or on the line above, to leav
 `--fail-on` sets how severe a finding has to be to fail the run: `error` (the default), `warning` or `info`. The example above is from the `test/fixtures/lint` package in the repository.
 
 The `--json` output is described by the JSON Schema in [`doc/schemas/lint.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/lint.schema.json).
+
+### Other formats
+
+`--md` (or `--format md`) prints a table for a pull request comment. `--format github` prints one GitHub Actions annotation per finding, so it shows on the line in the pull request: errors as `::error`, warnings as `::warning` and info as `::notice`, for example `::warning file=app/lib/sync.dart,line=5,col=11,title=api_atlas call-in-loop::GET /v1/products/{id} is sent once per element of a loop.`
+
+Annotation paths are relative to the git checkout holding the project, as GitHub expects, so `api_atlas lint app --format github` points at `app/lib/...`. Run it from a step with `api_atlas lint --format github --fail-on warning`; the exit code is the same in every format.
 
 <a id="cmd-privacy"></a>
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:api_atlas/api_atlas.dart';
 import 'package:api_atlas/src/lint/lint.dart';
 import 'package:api_atlas/src/lint/report.dart';
+import 'package:api_atlas/src/out/github.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -54,6 +55,56 @@ void main() {
       expect(text.indexOf('Warnings  6'), lessThan(text.indexOf('Info  1')));
       expect(text, endsWith('3 errors · 6 warnings · 1 info\n'));
       expect(renderLintJson('/app', findings), contains('"rule": "secret-in-url"'));
+    });
+
+    test('renders markdown', () {
+      final markdown = renderLintMarkdown(findings);
+      expect(markdown, startsWith('### Lint findings\n\n3 errors · 6 warnings · 1 info\n'));
+      expect(markdown, contains('| error | `insecure-http` | `lib/client.dart:6` +1 | http://staging.example.com'));
+      expect(renderLintMarkdown(const []), '### Lint findings\n\nNo findings\n');
+    });
+
+    test('renders GitHub annotations relative to the repository', () {
+      final prefix = githubPrefix(dir);
+      expect(prefix, 'test/fixtures/lint');
+      expect(renderLintGithub(findings, prefix: prefix).split('\n'), [
+        '::error file=test/fixtures/lint/lib/client.dart,line=6,col=43,title=api_atlas insecure-http::'
+            'http://staging.example.com is plain HTTP: anyone on the network can read and change its 2 calls.'
+            '%0AFix: Use https://, and serve the backend over TLS if it is not already.%0AAlso at lib/client.dart:9.',
+        '::error file=test/fixtures/lint/lib/client.dart,line=12,col=14,title=api_atlas secret-in-url::'
+            'GET https://maps.example.com/v1/geocode sends `key` in the URL, where server and proxy logs and the '
+            'browser history keep it.%0AFix: Send it in a header such as Authorization, or in the request body.',
+        '::error file=test/fixtures/lint/lib/dio_client.dart,line=6,col=5,title=api_atlas secret-in-url::'
+            'GET https://api.example.com/v1/session sends `password` in the URL, where server and proxy logs and the '
+            'browser history keep it.%0AFix: Send it in a header such as Authorization, or in the request body.',
+        '::warning file=test/fixtures/lint/lib/products_screen.dart,line=12,col=31,title=api_atlas call-in-build::'
+            'GET http://staging.example.com/v1/health (lib/client.dart:6) is sent from build, which runs on every '
+            'rebuild.%0AFix: Start it in initState or a Bloc, or keep the Future in a field and give that to the '
+            'FutureBuilder.',
+        '::warning file=test/fixtures/lint/lib/products_screen.dart,line=14,col=9,title=api_atlas call-in-build::'
+            'GET http://10.0.2.2:8080/v1/ping (lib/client.dart:17) is sent from build, which runs on every rebuild.'
+            '%0AFix: Start it in initState or a Bloc, or keep the Future in a field and give that to the '
+            'FutureBuilder.',
+        '::warning file=test/fixtures/lint/lib/sync.dart,line=5,col=11,title=api_atlas call-in-loop::'
+            'GET http://staging.example.com/v1/products/{id} (lib/client.dart:9) is sent once per element of a '
+            'loop.%0AFix: Fetch the elements in one request if the backend allows it, or cache by key.',
+        '::warning file=test/fixtures/lint/lib/sync.dart,line=7,col=37,title=api_atlas call-in-loop::'
+            'GET http://staging.example.com/v1/products/{id} (lib/client.dart:9) is sent once per element of a '
+            'loop.%0AFix: Fetch the elements in one request if the backend allows it, or cache by key.',
+        '::warning file=test/fixtures/lint/lib/client.dart,line=6,col=43,title=api_atlas dev-host::'
+            'http://staging.example.com names a staging server, so a release build would send its 2 calls there.'
+            '%0AFix: Read the base URL from the build flavor or --dart-define, or ignore the call if it is '
+            'debug-only.%0AAlso at lib/client.dart:9.',
+        '::warning file=test/fixtures/lint/lib/client.dart,line=17,col=42,title=api_atlas dev-host::'
+            'http://10.0.2.2:8080 is a local or emulator address, so a release build would send its call there.'
+            '%0AFix: Read the base URL from the build flavor or --dart-define, or ignore the call if it is '
+            'debug-only.',
+        '::notice file=test/fixtures/lint/lib/dio_client.dart,line=8,col=26,title=api_atlas duplicate-call::'
+            'GET https://api.example.com/v1/config is sent from 3 places; a change to it has to be made in each.'
+            '%0AFix: Send it from one repository or service method and call that.'
+            '%0AAlso at lib/dio_client.dart:10, lib/dio_client.dart:12.',
+        '',
+      ]);
     });
   });
 

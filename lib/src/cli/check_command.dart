@@ -11,11 +11,10 @@ import '../check/graphql_report.dart';
 import '../check/graphql_schema.dart';
 import '../check/openapi.dart';
 import '../check/report.dart';
+import '../out/github.dart';
 import 'console.dart';
 import 'docs.dart';
 import 'runner.dart';
-
-enum _Format { text, json, markdown }
 
 class CheckCommand extends Command<int> implements Documented {
   CheckCommand(this.console, this.scanner) {
@@ -31,8 +30,14 @@ class CheckCommand extends Command<int> implements Documented {
         valueHelp: 'host',
         help: "Host the spec describes. Calls to other hosts are skipped. Defaults to the spec's servers.",
       )
-      ..addFlag('json', negatable: false, help: 'Print JSON (versioned schema).')
-      ..addFlag('md', negatable: false, help: 'Print a Markdown report.')
+      ..addOption(
+        'format',
+        valueHelp: 'format',
+        allowed: [for (final f in OutputFormat.values) f.name],
+        help: 'Output format. github prints one GitHub Actions annotation per call that fails the check.',
+      )
+      ..addFlag('json', negatable: false, help: 'Print JSON (versioned schema). Same as --format json.')
+      ..addFlag('md', negatable: false, help: 'Print a Markdown report. Same as --format md.')
       ..addOption('output', abbr: 'o', valueHelp: 'file', help: 'Write to a file instead of stdout.');
   }
 
@@ -106,6 +111,15 @@ class CheckCommand extends Command<int> implements Documented {
         'The `--json` output, with the GraphQL results under `graphql`, is described by the JSON Schema in '
             '[`doc/schemas/check.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/check.schema.json).',
       ]),
+      DocGuide('GitHub annotations', [
+        '`--format github` prints an `::error` annotation at each call that fails the check, such as '
+            '`::error file=lib/orders_api.dart,line=20,col=5,title=api_atlas check::POST /v1/orders: the spec '
+            'allows GET on this path.` Spec operations and GraphQL root fields nothing uses have no line to point '
+            'at, so each list goes in one `::notice` at the end.',
+        'Paths are relative to the git checkout holding the project, so `api_atlas check app --openapi '
+            'openapi.yaml --format github` points at `app/lib/...`. `--json` and `--md` are short for '
+            '`--format json` and `--format md`.',
+      ]),
     ],
   );
 
@@ -115,12 +129,7 @@ class CheckCommand extends Command<int> implements Documented {
   @override
   Future<int> run() async {
     final results = argResults!;
-    final format = switch ((results.flag('json'), results.flag('md'))) {
-      (true, true) => usageException('Use only one of --json and --md.'),
-      (true, false) => _Format.json,
-      (false, true) => _Format.markdown,
-      (false, false) => _Format.text,
-    };
+    final format = outputFormat(results, usageException);
     final path = switch (results.rest) {
       [] => '.',
       [final path] => path,
@@ -151,16 +160,20 @@ class CheckCommand extends Command<int> implements Documented {
     final graphql = schema == null ? null : checkGraphql(inventory, schema);
     final color = output == null && console.color;
     final text = switch (format) {
-      _Format.text => [
+      OutputFormat.github => [
+        if (report != null) renderCheckGithub(report, prefix: githubPrefix(inventory.root)),
+        if (graphql != null) renderGraphqlGithub(graphql, prefix: githubPrefix(inventory.root)),
+      ].join(),
+      OutputFormat.text => [
         if (report != null) renderCheckText(report, color: color),
         if (graphql != null) renderGraphqlText(graphql, color: color),
       ].join('\n'),
-      _Format.json =>
+      OutputFormat.json =>
         '${const JsonEncoder.withIndent('  ').convert({
           if (report != null) ...checkJson(report, spec: specPath!) else ...{'schema': checkSchemaVersion, 'root': inventory.root},
           if (graphql != null) 'graphql': graphqlJson(graphql, schema: schemaPath!),
         })}\n',
-      _Format.markdown => [
+      OutputFormat.md => [
         if (report != null) renderCheckMarkdown(report) else '# API contract check: ${p.basename(inventory.root)}\n',
         if (graphql != null) renderGraphqlMarkdown(graphql),
       ].join('\n'),
@@ -171,7 +184,7 @@ class CheckCommand extends Command<int> implements Documented {
     } else {
       await File(output).writeAsString(text);
     }
-    if (console.errIsTerminal && (output != null || format != _Format.text)) {
+    if (console.errIsTerminal && (output != null || format != OutputFormat.text)) {
       if (report != null) console.err.writeln(checkSummaryLine(report));
       if (graphql != null) console.err.writeln(graphqlSummaryLine(graphql));
     }

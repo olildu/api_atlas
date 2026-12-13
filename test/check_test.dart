@@ -304,6 +304,24 @@ paths:
       expect(File(file).readAsStringSync(), contains('| POST | `/api/v1/items/{id}` | PUT |'));
     });
 
+    test('prints GitHub annotations, and spec operations nobody calls in one notice', () async {
+      final calls = [call('GET', '/nope', line: 4), call('PUT', '/users/me', file: 'lib/users.dart', line: 9)];
+      expect(await run(['check', '--openapi', 'test/check/openapi3.yaml', '--format', 'github'], calls), 1);
+      expect(out.toString().split('\n'), [
+        '::error file=lib/api.dart,line=4,col=1,title=api_atlas check::GET /nope is not in the spec.',
+        '::error file=lib/users.dart,line=9,col=1,title=api_atlas check::PUT /users/me: the spec allows GET on this path.',
+        '::notice title=api_atlas check::In the spec, never called (9): GET /admin/metrics, GET /files/{name}.pdf, '
+            'GET /orders, POST /orders, DELETE /orders/{orderId}/, GET /orders/{orderId}/, GET /users/me, GET /users/{id}, '
+            'POST /users/{id}/avatar',
+        '',
+      ]);
+    });
+
+    test('rejects --format with --json or --md', () async {
+      expect(await run(['check', '--openapi', 'x.yaml', '--format', 'github', '--md'], const []), 64);
+      expect(err.toString(), contains('Use only one of --format, --json and --md.'));
+    });
+
     test('needs --openapi', () async {
       expect(await run(['check'], const []), 64);
       expect(err.toString(), contains('--openapi'));

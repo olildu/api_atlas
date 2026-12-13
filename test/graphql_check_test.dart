@@ -159,5 +159,22 @@ void main() {
       expect(renderGraphqlText(report), contains('0 of 1 GraphQL operation matches the schema'));
       expect(renderGraphqlMarkdown(report), contains('`users.emial`'));
     });
+
+    test('renders GitHub annotations', () {
+      final report = checkGraphql(
+        _inventory([
+          _op('QUERY', 'users', 'query users { users { id emial } }', line: 7),
+          _op('SUBSCRIPTION', 'onMessage', 'subscription onMessage { messageAdded { id } }', line: 9),
+        ]),
+        schema,
+      );
+      final lines = renderGraphqlGithub(report, prefix: 'app').trimRight().split('\n');
+      expect(lines.take(2), [
+        '::error file=app/lib/api.dart,line=7,col=1,title=api_atlas check::QUERY users selects users.emial: User has no emial.',
+        '::error file=app/lib/api.dart,line=9,col=1,title=api_atlas check::SUBSCRIPTION onMessage: the schema has no subscription root.',
+      ]);
+      expect(lines.last, startsWith('::notice title=api_atlas check::In the schema, never selected ('));
+      expect(lines, hasLength(3));
+    });
   });
 }

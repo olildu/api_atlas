@@ -64,13 +64,13 @@ void main() {
       for (final option in reference.commands.firstWhere((c) => c.name == command).options) option.name,
     ];
     expect(options('list'), ['json', 'md', 'hosts', 'output']);
-    expect(options('check'), ['openapi', 'graphql-schema', 'host', 'json', 'md', 'output']);
+    expect(options('check'), ['openapi', 'graphql-schema', 'host', 'format', 'json', 'md', 'output']);
     expect(options('diff'), ['json', 'md', 'output', 'fail-on-change']);
     expect(options('usage'), ['graphql-schema', 'unused', 'refs', 'json']);
     expect(options('privacy'), ['json', 'md', 'output']);
     expect(options('export'), ['format', 'output']);
     expect(options('screens'), ['json', 'output']);
-    expect(options('lint'), ['json', 'output', 'fail-on']);
+    expect(options('lint'), ['format', 'json', 'md', 'output', 'fail-on']);
     expect(reference.globalOptions.map((o) => o.name), ['version', 'verbose', 'no-cache']);
 
     final check = reference.commands.firstWhere((c) => c.name == 'check');

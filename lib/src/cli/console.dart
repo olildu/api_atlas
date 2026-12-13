@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:args/args.dart';
+
 /// Where the CLI writes, and what it knows about those streams.
 class Console {
   Console({
@@ -72,4 +74,19 @@ class StatusLine {
     _sink.write('\r\x1B[2K');
     _shown = false;
   }
+}
+
+/// Output formats of `lint` and `check`.
+enum OutputFormat { text, json, md, github }
+
+/// `--format`, or `json` or `md` for the `--json` and `--md` flags that
+/// came before it; `text` when none is given.
+OutputFormat outputFormat(ArgResults results, Never Function(String) usageException) {
+  final chosen = {
+    if (results.flag('json')) OutputFormat.json,
+    if (results.flag('md')) OutputFormat.md,
+    if (results.option('format') case final name?) OutputFormat.values.byName(name),
+  };
+  if (chosen.length > 1) usageException('Use only one of --format, --json and --md.');
+  return chosen.firstOrNull ?? OutputFormat.text;
 }

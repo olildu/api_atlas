@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../out/github.dart';
 import '../out/style.dart';
 import 'lint.dart';
 
@@ -57,3 +58,41 @@ String renderLintJson(String root, List<Finding> findings) =>
       'root': root,
       'findings': [for (final f in findings) f.toJson()],
     })}\n';
+
+/// Markdown for a pull request comment: one table row per finding, most
+/// severe first.
+String renderLintMarkdown(List<Finding> findings) {
+  final buffer = StringBuffer()
+    ..writeln('### Lint findings')
+    ..writeln()
+    ..writeln(lintSummaryLine(findings));
+  if (findings.isEmpty) return buffer.toString();
+  buffer
+    ..writeln()
+    ..writeln('| Severity | Rule | Where | Finding |')
+    ..writeln('| --- | --- | --- | --- |');
+  for (final f in findings) {
+    final more = f.also.isEmpty ? '' : ' +${f.also.length}';
+    final cells = [f.severity.name, '`${f.rule}`', '`${f.location}`$more', '${f.message}<br>Fix: ${f.fix}'];
+    buffer.writeln('| ${cells.map((c) => c.replaceAll('|', r'\|')).join(' | ')} |');
+  }
+  return buffer.toString();
+}
+
+/// One GitHub annotation per finding, at its first location. [prefix] is
+/// the scanned root's folder in the repository, from [githubPrefix].
+String renderLintGithub(List<Finding> findings, {String prefix = ''}) {
+  final out = StringBuffer();
+  for (final f in findings) {
+    final level = switch (f.severity) {
+      Severity.error => AnnotationLevel.error,
+      Severity.warning => AnnotationLevel.warning,
+      Severity.info => AnnotationLevel.notice,
+    };
+    final also = f.also.isEmpty ? '' : '\nAlso at ${f.also.join(', ')}.';
+    out.writeln(
+      annotationAt(level, '${f.message}\nFix: ${f.fix}$also', f.location, title: 'api_atlas ${f.rule}', prefix: prefix),
+    );
+  }
+  return out.toString();
+}

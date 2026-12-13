@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../out/github.dart';
 import 'graphql_contract.dart';
 
 /// One line such as `40 of 42 GraphQL operations match the schema · 2 partly checked`.
@@ -113,6 +114,46 @@ String renderGraphqlMarkdown(GraphqlReport report) {
     ],
   );
   return buffer.toString();
+}
+
+/// GitHub annotations: an error at each operation that fails the check,
+/// then one notice listing the root fields nothing selects. [prefix] is from
+/// [githubPrefix].
+String renderGraphqlGithub(GraphqlReport report, {String prefix = ''}) {
+  const title = 'api_atlas check';
+  final out = StringBuffer();
+  for (final f in report.unknownFields) {
+    out.writeln(
+      annotationAt(
+        AnnotationLevel.error,
+        '${f.operation.method} ${f.operation.path} selects ${f.path}: ${f.type} has no ${f.field}.',
+        f.operation.location,
+        title: title,
+        prefix: prefix,
+      ),
+    );
+  }
+  for (final o in report.unservedOperations) {
+    out.writeln(
+      annotationAt(
+        AnnotationLevel.error,
+        '${o.method} ${o.path}: the schema has no ${o.method.toLowerCase()} root.',
+        o.location,
+        title: title,
+        prefix: prefix,
+      ),
+    );
+  }
+  if (report.unused.isNotEmpty) {
+    out.writeln(
+      annotation(
+        AnnotationLevel.notice,
+        'In the schema, never selected (${report.unused.length}): ${report.unused.join(', ')}',
+        title: title,
+      ),
+    );
+  }
+  return out.toString();
 }
 
 Map<String, Object?> graphqlJson(GraphqlReport report, {required String schema}) => {

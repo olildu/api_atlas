@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:path/path.dart' as p;
 
 import '../inventory/operation.dart';
+import '../out/github.dart';
 import 'contract.dart';
 import 'openapi.dart';
 
@@ -120,6 +121,46 @@ String renderCheckMarkdown(ContractReport report) {
     ],
   );
   return buffer.toString();
+}
+
+/// GitHub annotations: an error at each call that fails the check, then
+/// one notice listing the spec operations nobody calls, which have no place
+/// in the code to point at. [prefix] is from [githubPrefix].
+String renderCheckGithub(ContractReport report, {String prefix = ''}) {
+  const title = 'api_atlas check';
+  final out = StringBuffer();
+  for (final op in report.notInSpec) {
+    out.writeln(
+      annotationAt(
+        AnnotationLevel.error,
+        '${op.method} ${op.path} is not in the spec.',
+        op.location,
+        title: title,
+        prefix: prefix,
+      ),
+    );
+  }
+  for (final MethodMismatch(:operation, :allowed) in report.methodMismatches) {
+    out.writeln(
+      annotationAt(
+        AnnotationLevel.error,
+        '${operation.method} ${operation.path}: the spec allows ${allowed.join(', ')} on this path.',
+        operation.location,
+        title: title,
+        prefix: prefix,
+      ),
+    );
+  }
+  if (report.unused.isNotEmpty) {
+    out.writeln(
+      annotation(
+        AnnotationLevel.notice,
+        'In the spec, never called (${report.unused.length}): ${report.unused.map((op) => op.key).join(', ')}',
+        title: title,
+      ),
+    );
+  }
+  return out.toString();
 }
 
 String renderCheckJson(ContractReport report, {required String spec}) =>

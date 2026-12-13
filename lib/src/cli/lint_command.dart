@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 
 import '../lint/lint.dart';
 import '../lint/report.dart';
+import '../out/github.dart';
 import '../out/style.dart';
 import 'console.dart';
 import 'docs.dart';
@@ -12,7 +13,14 @@ import 'runner.dart';
 class LintCommand extends Command<int> implements Documented {
   LintCommand(this.console, this.scanner) {
     argParser
-      ..addFlag('json', negatable: false, help: 'Print JSON (versioned schema).')
+      ..addOption(
+        'format',
+        valueHelp: 'format',
+        allowed: [for (final f in OutputFormat.values) f.name],
+        help: 'Output format. github prints one GitHub Actions annotation per finding.',
+      )
+      ..addFlag('json', negatable: false, help: 'Print JSON (versioned schema). Same as --format json.')
+      ..addFlag('md', negatable: false, help: 'Print Markdown for a pull-request comment. Same as --format md.')
       ..addOption('output', abbr: 'o', valueHelp: 'file', help: 'Write to a file instead of stdout.')
       ..addOption(
         'fail-on',
@@ -124,6 +132,16 @@ Info  1
         'The `--json` output is described by the JSON Schema in '
             '[`doc/schemas/lint.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/lint.schema.json).',
       ]),
+      DocGuide('Other formats', [
+        '`--md` (or `--format md`) prints a table for a pull request comment. `--format github` prints one '
+            'GitHub Actions annotation per finding, so it shows on the line in the pull request: errors as '
+            '`::error`, warnings as `::warning` and info as `::notice`, for example '
+            '`::warning file=app/lib/sync.dart,line=5,col=11,title=api_atlas call-in-loop::GET /v1/products/{id} '
+            'is sent once per element of a loop.`',
+        'Annotation paths are relative to the git checkout holding the project, as GitHub expects, so '
+            '`api_atlas lint app --format github` points at `app/lib/...`. Run it from a step with '
+            '`api_atlas lint --format github --fail-on warning`; the exit code is the same in every format.',
+      ]),
     ],
   );
 
@@ -138,23 +156,27 @@ Info  1
       [final path] => path,
       _ => usageException('Give at most one path.'),
     };
+    final format = outputFormat(results, usageException);
     final output = results.option('output');
     final failOn = Severity.values.byName(results.option('fail-on')!);
 
     final inventory = await scanner(path, callerDepth: buildDepth);
     final findings = lint(inventory);
-    final text = results.flag('json')
-        ? renderLintJson(inventory.root, findings)
-        : renderLintText(
-            findings,
-            style: Style(color: output == null && console.color, width: console.width),
-          );
+    final text = switch (format) {
+      OutputFormat.json => renderLintJson(inventory.root, findings),
+      OutputFormat.md => renderLintMarkdown(findings),
+      OutputFormat.github => renderLintGithub(findings, prefix: githubPrefix(inventory.root)),
+      OutputFormat.text => renderLintText(
+        findings,
+        style: Style(color: output == null && console.color, width: console.width),
+      ),
+    };
     if (output == null) {
       console.out.write(text);
     } else {
       await File(output).writeAsString(text);
     }
-    if (console.errIsTerminal && (output != null || results.flag('json'))) {
+    if (console.errIsTerminal && (output != null || format != OutputFormat.text)) {
       console.err.writeln(lintSummaryLine(findings));
     }
     return findings.any((f) => f.severity.index <= failOn.index) ? 1 : 0;
