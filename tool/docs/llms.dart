@@ -63,6 +63,10 @@ String renderLlms(DocReference reference, {List<String> exampleOutputs = const [
       'each, and its full output.',
     )
     ..writeln(
+      '- [CI and git hooks]($repoUrl/blob/main/doc/ci.md): recipes for GitHub Actions, GitLab CI, Codemagic and '
+      'Bitrise, and pre-commit and lefthook hooks.',
+    )
+    ..writeln(
       '- [Agent skill]($repoUrl/blob/main/skills/api_atlas/SKILL.md): when to use api_atlas, which command answers '
       'which question, and how to read the JSON.',
     )

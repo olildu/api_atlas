@@ -11,6 +11,7 @@ import '../tool/docs/agent_examples.dart';
 import '../tool/docs/benchmark.dart';
 import '../tool/docs/check.dart';
 import '../tool/docs/extract.dart';
+import '../tool/docs/guides.dart';
 import '../tool/docs/html.dart';
 import '../tool/docs/llms.dart';
 import '../tool/docs/markdown.dart';
@@ -129,6 +130,38 @@ void main() {
     );
     expect(problems, [contains('doc/commands.md is stale')]);
     expect(problems.single, contains('dart run tool/docs.dart'));
+  });
+
+  test('finds the commands in a guide', () {
+    const guide = r'''
+Install with `dart pub global activate api_atlas`, then run `api_atlas lint --fail-on warning app`.
+
+```yaml
+- key: api_atlas-cache
+- run: api_atlas diff "origin/$BASE" --fail-on-change  # fails on a change
+```
+''';
+    expect(guideCommands(guide), [
+      ['diff', r'origin/$BASE', '--fail-on-change'],
+      ['lint', '--fail-on', 'warning', 'app'],
+    ]);
+  });
+
+  test('says which commands in a guide the CLI rejects', () {
+    const guide = '`api_atlas lint --fail-on loud`, `api_atlas lint --colour`, `api_atlas lnt`, `api_atlas list`';
+    expect(guideProblems('doc/x.md', guide, AtlasRunner()), [
+      startsWith('doc/x.md: `api_atlas lint --fail-on loud`: '),
+      startsWith('doc/x.md: `api_atlas lint --colour`: '),
+      'doc/x.md: `api_atlas lnt`: no such command.',
+    ]);
+    expect(guideProblems('doc/x.md', null, AtlasRunner()), ['doc/x.md is missing.']);
+  });
+
+  test('the commands in the hand-written guides run', () {
+    for (final guide in handWrittenGuides) {
+      expect(guideCommands(File(guide).readAsStringSync()), isNotEmpty);
+      expect(guideProblems(guide, File(guide).readAsStringSync(), AtlasRunner()), isEmpty);
+    }
   });
 
   test('llms.txt lists each command', () {

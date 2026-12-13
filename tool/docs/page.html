@@ -140,6 +140,7 @@ api_atlas diff origin/main --md -o api-changes.md --fail-on-change
 api_atlas check --openapi backend/openapi.yaml</code></pre></div>
       <p>The first command fails the job when any backend call changed and leaves a Markdown report you can post; the file is empty when nothing changed. The second fails when the app calls something the spec doesn't serve. Drop <code>--fail-on-change</code> to report without failing.</p>
       <p>For scripts, <code>--json</code> on any command prints a versioned schema. Read the <code>schema</code> number before the rest.</p>
+      <p>Copy-paste recipes for GitHub Actions without the action, GitLab CI, Codemagic and Bitrise, and the pre-commit and lefthook hooks, are in <a href="https://github.com/olildu/api_atlas/blob/main/doc/ci.md"><code>doc/ci.md</code></a>.</p>
     </section>
 
     <section class="doc-section" id="accuracy" aria-labelledby="accuracy-title">

@@ -1,0 +1,17 @@
+# Hooks for https://pre-commit.com. Install api_atlas first:
+# dart pub global activate api_atlas
+- id: api_atlas-lint
+  name: api_atlas lint
+  description: Fail the commit on backend calls that are unsafe to release.
+  entry: api_atlas lint --fail-on error
+  language: system
+  files: \.dart$
+  pass_filenames: false
+
+- id: api_atlas-diff
+  name: api_atlas diff
+  description: Fail the commit when it adds, changes or removes a backend call, and list them.
+  entry: api_atlas diff HEAD --fail-on-change
+  language: system
+  files: \.dart$
+  pass_filenames: false

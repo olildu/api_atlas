@@ -154,6 +154,44 @@ void main() {
       expect(list.trim().split('\n'), hasLength(1));
     });
 
+    test('runs in a pre-commit hook', () async {
+      final hooked = await Directory.systemTemp.createTemp('api_atlas_hook_test_');
+      addTearDown(() => hooked.delete(recursive: true));
+      await _copy(repo, hooked);
+      await Directory(p.join(hooked.path, '.git')).delete(recursive: true);
+      await _git(hooked, ['init', '--quiet']);
+      await _git(hooked, ['add', '.']);
+      await _git(hooked, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'base']);
+      final api = File(p.join(hooked.path, 'lib', 'api.dart'));
+      await api.writeAsString(
+        (await api.readAsString()).replaceFirst(
+          'void close()',
+          "Future<void> health() => _client.get(Uri.https(_host, '/health'));\n\n  void close()",
+        ),
+      );
+      await _git(hooked, ['add', '.']);
+      final hook = File(p.join(hooked.path, '.git', 'hooks', 'pre-commit'));
+      await hook.writeAsString(
+        '#!/bin/sh\nexec "${Platform.resolvedExecutable}" "${p.absolute('bin', 'api_atlas.dart')}" '
+        '--no-cache diff HEAD --fail-on-change\n',
+      );
+      await Process.run('chmod', ['+x', hook.path]);
+
+      final result = await Process.run('git', [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.com',
+        'commit',
+        '-m',
+        'health',
+      ], workingDirectory: hooked.path);
+      expect(result.exitCode, isNot(0));
+      expect('${result.stdout}${result.stderr}', contains('GET https://api.example.com/health'));
+      expect((await _git(hooked, ['worktree', 'list'])).trim().split('\n'), hasLength(1));
+      expect(await _git(hooked, ['diff', '--cached', '--name-only']), 'lib/api.dart\n');
+    }, testOn: '!windows');
+
     test('explains an unknown ref', () {
       expect(
         scanAtRef(repo.path, 'no-such-branch'),

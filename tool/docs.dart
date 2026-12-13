@@ -9,6 +9,7 @@ import 'docs/agent_examples.dart';
 import 'docs/benchmark.dart';
 import 'docs/check.dart';
 import 'docs/extract.dart';
+import 'docs/guides.dart';
 import 'docs/html.dart';
 import 'docs/llms.dart';
 import 'docs/markdown.dart';
@@ -65,6 +66,11 @@ Future<void> main(List<String> args) async {
         committedExamples.existsSync() ? committedExamples.readAsStringSync() : null,
         generated: examples,
       ),
+      for (final guide in handWrittenGuides)
+        ...guideProblems(guide, switch (File(p.join(root, guide))) {
+          final file when file.existsSync() => file.readAsStringSync(),
+          _ => null,
+        }, AtlasRunner()),
     ];
     if (problems.isEmpty) {
       stdout.writeln('Docs are up to date.');
