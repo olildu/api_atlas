@@ -40,9 +40,11 @@ void main() {
   void expectValid(Object? json, String schema) => expect(schemas.validate(json, schema), isEmpty);
 
   test('list', () async {
-    for (final name in ['dio', 'graphql_more', 'chopper_basic', 'sdk_clients']) {
+    for (final name in ['dio', 'graphql_more', 'graphql_basic', 'chopper_basic', 'sdk_clients']) {
       expectValid(await run(['list', '--json', fixture(name)]), 'list.schema.json');
     }
+    final wrapped = await run(['list', '--json', fixture('graphql_basic')]) as Map;
+    expect(wrapped['wrappers'], isNotEmpty);
   });
 
   test('diff', () async {

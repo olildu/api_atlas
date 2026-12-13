@@ -3,5 +3,9 @@
     {"method": "GET", "path": "/orders/{id}", "file": "lib/order_repository.dart", "line": 18, "confidence": "resolved", "via": ["ApiClient.get"]},
     {"method": "POST", "path": "/orders", "file": "lib/order_repository.dart", "line": 23, "confidence": "resolved", "via": ["ApiClient.post"]},
     {"method": "POST", "path": "/orders/{id}/notes", "file": "lib/order_repository.dart", "line": 27, "confidence": "resolved", "via": ["ApiClient.post"]}
+  ],
+  "wrappers": [
+    {"name": "ApiClient.get", "file": "lib/api_client.dart", "line": 13, "column": 32, "operations": 1},
+    {"name": "ApiClient.post", "file": "lib/api_client.dart", "line": 18, "column": 32, "operations": 2}
   ]
 }

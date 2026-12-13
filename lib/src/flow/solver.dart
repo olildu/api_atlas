@@ -1,4 +1,5 @@
 import '../clients/graphql_document.dart';
+import '../inventory/inventory.dart';
 import '../inventory/operation.dart';
 import 'facts.dart';
 import 'template.dart';
@@ -15,6 +16,10 @@ class Solver {
   final _declared = <String, Wrapper>{};
   final _overrides = <String, Set<String>>{};
   final _clientOverrides = <String>{};
+  final _declarations = <String, MemberLocation>{};
+
+  /// Ids of the wrappers each operation goes through, as in its `via`.
+  final _viaIds = Map<Operation, List<String>>.identity();
 
   /// Ids of variables and builders that were needed but never seen. The
   /// caller resolves the files declaring them and tries again.
@@ -36,6 +41,7 @@ class Solver {
       _overrides.putIfAbsent(key, () => {}).addAll(value);
     }
     _clientOverrides.addAll(facts.clientOverrides);
+    _declarations.addAll(facts.declarations);
   }
 
   /// Finds wrappers until no new ones appear. Returns the number found.
@@ -57,7 +63,7 @@ class Solver {
               url: request.url,
               method: request.method,
               client: request.client,
-              via: [?site.callerName, ...request.via],
+              via: [caller, ...request.via],
               endpoint: request.endpoint,
               requestObject: constructor,
             );
@@ -92,6 +98,7 @@ class Solver {
       ..clear()
       ..addAll(_declared);
     solve();
+    _viaIds.clear();
     final called = {
       for (final site in _calls)
         if (wrappers.containsKey(site.callee)) site.callee,
@@ -121,6 +128,7 @@ class Solver {
       }
       final sentObject = _requestObject(request.url, caller);
       for (final operation in _operations(site, request, relative(site.file))) {
+        _viaIds[operation] = request.via;
         if (sentObject != null) {
           sentObjects.add((sentObject, operation));
         } else if (request.requestObject case final object?) {
@@ -140,12 +148,40 @@ class Solver {
     return byKey.values.toList()..sort(_byPathThenMethod);
   }
 
+  /// The wrappers [operations] go through, with where each is declared and
+  /// how many of them go through it. [operations] come from [operations].
+  List<WrapperDeclaration> declaredWrappers(
+    Iterable<Operation> operations, {
+    required String Function(String file) relative,
+  }) {
+    final counts = <String, int>{};
+    for (final operation in operations) {
+      for (final id in {...?_viaIds[operation]}) {
+        counts[id] = (counts[id] ?? 0) + 1;
+      }
+    }
+    return [
+      for (final MapEntry(key: id, value: count) in counts.entries)
+        if (_declarations[id] case final declaration?)
+          WrapperDeclaration(
+            name: _nameOf(id),
+            location: SourceLocation(relative(declaration.file), declaration.line, declaration.column),
+            operations: count,
+          ),
+    ]..sort((a, b) {
+      final byFile = a.location.path.compareTo(b.location.path);
+      if (byFile != 0) return byFile;
+      final byLine = a.location.line.compareTo(b.location.line);
+      return byLine != 0 ? byLine : a.location.column.compareTo(b.location.column);
+    });
+  }
+
   /// Where a request object built at [site] is reported. An object a factory
   /// builds and returns, as in `static Req daily() => Req(query: ...)`, is
   /// reported where the factory is called, following factories that return
   /// what other factories built. Null stands for [site] itself, kept when the
   /// workspace never calls the factory. Each place comes with the factories
-  /// in between, the one called there first.
+  /// in between, by id, the one called there first.
   List<(CallSite?, List<String>)> _factoryCalls(CallSite site, [Set<String> seen = const {}]) {
     final factory = site.caller;
     if (!site.returned || factory == null || seen.contains(factory)) return const [(null, [])];
@@ -153,24 +189,28 @@ class Solver {
     if (calls.isEmpty) return const [(null, [])];
     return [
       for (final call in calls)
-        for (final (at, via) in _factoryCalls(call, {...seen, factory})) (at ?? call, [...via, call.calleeName]),
+        for (final (at, via) in _factoryCalls(call, {...seen, factory})) (at ?? call, [...via, call.callee]),
     ];
   }
 
-  Operation _movedTo(Operation operation, CallSite at, List<String> via, String file) => Operation(
-    method: operation.method,
-    path: operation.path,
-    baseUrl: operation.baseUrl,
-    client: operation.client,
-    location: SourceLocation(file, at.line, at.column),
-    enclosing: at.callerName,
-    via: [...via, ...operation.via],
-    confidence: operation.confidence,
-    expression: operation.expression,
-    fields: operation.fields,
-    document: operation.document,
-    query: operation.query,
-  );
+  Operation _movedTo(Operation operation, CallSite at, List<String> via, String file) {
+    final moved = Operation(
+      method: operation.method,
+      path: operation.path,
+      baseUrl: operation.baseUrl,
+      client: operation.client,
+      location: SourceLocation(file, at.line, at.column),
+      enclosing: at.callerName,
+      via: [for (final id in via) _nameOf(id), ...operation.via],
+      confidence: operation.confidence,
+      expression: operation.expression,
+      fields: operation.fields,
+      document: operation.document,
+      query: operation.query,
+    );
+    _viaIds[moved] = [...via, ...?_viaIds[operation]];
+    return moved;
+  }
 
   /// Alternatives that differ only in base URL are one call. Keep the one that
   /// names a host, and the secure scheme when a helper picks either.
@@ -267,7 +307,7 @@ class Solver {
       url: url,
       method: wrapper.method?.substitute(env),
       client: wrapper.client,
-      via: [site.calleeName, ...wrapper.via],
+      via: [site.callee, ...wrapper.via],
       urlSource: _sourceOfParam(site, wrapper.url),
       endpoint: endpoint,
       requestObject: wrapper.requestObject,
@@ -358,7 +398,7 @@ class Solver {
           client: request.client,
           location: SourceLocation(file, site.line, site.column),
           enclosing: site.callerName,
-          via: request.via,
+          via: request.viaNames,
           confidence: unresolved ? Confidence.heuristic : Confidence.resolved,
           expression: unresolved ? request.urlSource : null,
           query: query,
@@ -381,7 +421,7 @@ class Solver {
         client: request.client,
         location: SourceLocation(file, site.line, site.column),
         enclosing: site.callerName,
-        via: request.via,
+        via: request.viaNames,
         confidence: unresolved ? Confidence.heuristic : Confidence.resolved,
         expression: unresolved ? request.urlSource : null,
       );
@@ -408,7 +448,7 @@ class Solver {
         client: request.client,
         location: SourceLocation(file, site.line, site.column),
         enclosing: site.callerName,
-        via: request.via,
+        via: request.viaNames,
         confidence: path.isEmpty ? Confidence.heuristic : Confidence.resolved,
         expression: path.isEmpty ? request.urlSource : null,
         fields: operation?.fields ?? const [],
@@ -436,6 +476,8 @@ class _Request {
   final Template url;
   final Template? method;
   final String client;
+
+  /// Ids of the wrappers the request goes through, nearest first.
   final List<String> via;
   final String? urlSource;
 
@@ -443,7 +485,12 @@ class _Request {
   final Template? endpoint;
 
   final String? requestObject;
+
+  List<String> get viaNames => [for (final id in via) _nameOf(id)];
 }
+
+/// `ApiClient.get` from `package:app/api.dart#ApiClient.get`.
+String _nameOf(String id) => id.substring(id.indexOf('#') + 1);
 
 /// [url] after [base], with one slash between them, when [base] has known
 /// text and [url] isn't a full URL itself.

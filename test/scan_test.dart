@@ -25,6 +25,9 @@ void main() {
       final expected = _loadExpected(dir);
       final inventory = await scan(await loadWorkspace(dir));
       final found = inventory.operations.toList();
+      if (_loadExpectedWrappers(dir) case final wrappers?) {
+        expect([for (final w in inventory.wrappers) _wrapperJson(w)], wrappers);
+      }
 
       final missing = <_Expected>[];
       for (final want in expected) {
@@ -77,6 +80,21 @@ List<_Expected> _loadExpected(String dir) {
   final operations = json is Map<String, Object?> ? json['operations'] as List : json as List;
   return [for (final o in operations) _Expected.fromJson(o as Map<String, Object?>)];
 }
+
+/// The `wrappers` of `expected.json`, when it lists them: every one, in
+/// order, as [_wrapperJson] writes them.
+List<Object?>? _loadExpectedWrappers(String dir) {
+  final json = jsonDecode(File(p.join(dir, 'expected.json')).readAsStringSync());
+  return json is Map<String, Object?> ? json['wrappers'] as List? : null;
+}
+
+Map<String, Object?> _wrapperJson(WrapperDeclaration w) => {
+  'name': w.name,
+  'file': w.location.path,
+  'line': w.location.line,
+  'column': w.location.column,
+  'operations': w.operations,
+};
 
 class _Expected {
   _Expected.fromJson(Map<String, Object?> json)

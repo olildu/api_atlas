@@ -20,6 +20,30 @@
         "elapsedMs": { "type": "integer", "minimum": 0 }
       }
     },
-    "operations": { "$ref": "operation.schema.json#/$defs/operations" }
+    "operations": { "$ref": "operation.schema.json#/$defs/operations" },
+    "wrappers": {
+      "type": "array",
+      "description": "Each wrapper some listed operation goes through, sorted by location. Wrappers whose declaration wasn't read are left out.",
+      "items": {
+        "type": "object",
+        "required": ["name", "location", "operations"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "As in an operation's via: Class.method, a constructor such as Order or Order.fromJson, or a top-level function."
+          },
+          "location": {
+            "$ref": "operation.schema.json#/$defs/location",
+            "description": "The line and column of the declaration's name; the class name for a constructor."
+          },
+          "operations": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many of the listed operations go through it."
+          }
+        }
+      }
+    }
   }
 }

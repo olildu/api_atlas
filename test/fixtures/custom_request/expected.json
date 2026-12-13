@@ -2,5 +2,10 @@
   "operations": [
     {"method": "GET", "path": "/game/export/{gameId}", "file": "lib/abortable_client.dart", "line": 38, "confidence": "resolved"},
     {"method": "DELETE", "path": "/bookmark/{gameId}", "file": "lib/abortable_client.dart", "line": 43, "confidence": "resolved"}
+  ],
+  "wrappers": [
+    {"name": "AbortableClient.get", "file": "lib/abortable_client.dart", "line": 18, "column": 25, "operations": 1},
+    {"name": "AbortableClient.delete", "file": "lib/abortable_client.dart", "line": 21, "column": 25, "operations": 1},
+    {"name": "AbortableClient._send", "file": "lib/abortable_client.dart", "line": 23, "column": 25, "operations": 2}
   ]
 }

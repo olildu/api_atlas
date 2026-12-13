@@ -49,8 +49,37 @@ class ScanStats {
   };
 }
 
+/// A wrapper some listed operation goes through, and where it is declared.
+class WrapperDeclaration {
+  const WrapperDeclaration({required this.name, required this.location, required this.operations});
+
+  /// As it appears in [Operation.via]: `Class.member`, a constructor such as
+  /// `Order` or `Order.fromJson`, or a top-level function's name.
+  final String name;
+
+  /// Where the name is written; the class name for a constructor.
+  final SourceLocation location;
+
+  /// How many listed operations go through it.
+  final int operations;
+
+  factory WrapperDeclaration.fromJson(Map<String, Object?> json) => WrapperDeclaration(
+    name: json['name'] as String,
+    location: SourceLocation.fromJson(json['location'] as Map<String, Object?>),
+    operations: json['operations'] as int,
+  );
+
+  Map<String, Object?> toJson() => {'name': name, 'location': location.toJson(), 'operations': operations};
+}
+
 class Inventory {
-  const Inventory({required this.root, required this.operations, required this.stats, this.calls});
+  const Inventory({
+    required this.root,
+    required this.operations,
+    required this.stats,
+    this.wrappers = const [],
+    this.calls,
+  });
 
   /// Absolute path of the scanned workspace.
   final String root;
@@ -59,6 +88,10 @@ class Inventory {
   final List<Operation> operations;
 
   final ScanStats stats;
+
+  /// Wrappers the [operations] go through, sorted by location. A wrapper
+  /// whose declaration wasn't read is left out.
+  final List<WrapperDeclaration> wrappers;
 
   /// Who calls whom, when the scan was asked to follow callers. Not part of
   /// the JSON.
@@ -75,6 +108,9 @@ class Inventory {
       root: json['root'] as String,
       operations: [for (final o in json['operations'] as List) Operation.fromJson(o as Map<String, Object?>)],
       stats: ScanStats.fromJson(json['stats'] as Map<String, Object?>),
+      wrappers: [
+        for (final w in json['wrappers'] as List? ?? const []) WrapperDeclaration.fromJson(w as Map<String, Object?>),
+      ],
     );
   }
 
@@ -83,5 +119,23 @@ class Inventory {
     'root': root,
     'stats': stats.toJson(),
     'operations': [for (final o in operations) o.toJson()],
+    'wrappers': [for (final w in wrappers) w.toJson()],
   };
+
+  /// Only the operations reported in [files] and the wrappers declared in
+  /// them, given as [SourceLocation.path]s. Stats stay those of the whole
+  /// scan.
+  Inventory inFiles(Set<String> files) => Inventory(
+    root: root,
+    operations: [
+      for (final o in operations)
+        if (files.contains(o.location.path)) o,
+    ],
+    stats: stats,
+    wrappers: [
+      for (final w in wrappers)
+        if (files.contains(w.location.path)) w,
+    ],
+    calls: calls,
+  );
 }

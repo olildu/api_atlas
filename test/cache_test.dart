@@ -170,6 +170,18 @@ void main() {
       expect(inventory.operations.firstWhere((o) => o.path == '/orders/{id}').query, ['v']);
     });
 
+    test('a wrapper moved down a line is pointed at where it is now', () async {
+      final inventory = await afterEdit(
+        'http_wrapper_class',
+        'api_client.dart',
+        (s) => s.replaceFirst('  Future<Map<String, dynamic>> get(', '\n  Future<Map<String, dynamic>> get('),
+      );
+      expect(inventory.wrappers.map((w) => '${w.name} ${w.location}:${w.location.column}'), [
+        'ApiClient.get lib/api_client.dart:14:32',
+        'ApiClient.post lib/api_client.dart:19:32',
+      ]);
+    });
+
     test('a renamed wrapper method resolves its callers again', () async {
       final inventory = await afterEdit(
         'http_wrapper_class',

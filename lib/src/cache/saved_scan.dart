@@ -11,7 +11,7 @@ import '../workspace/workspace.dart';
 import 'scan_cache.dart';
 
 /// Bumped when what is saved changes shape, so older entries are ignored.
-const cacheFormat = 3;
+const cacheFormat = 4;
 
 /// A finished scan of one workspace, saved in a [ScanCache].
 ///
@@ -58,6 +58,7 @@ class SavedScan {
             root: _workspace.root,
             operations: inventory.operations,
             stats: inventory.stats,
+            wrappers: inventory.wrappers,
             calls: calls == null ? null : CallGraph.fromJson(calls, relative: relative),
           );
         }

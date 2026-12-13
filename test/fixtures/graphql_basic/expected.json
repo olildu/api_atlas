@@ -13,5 +13,14 @@
     {"method": "MUTATION", "path": "unlike", "file": "lib/request_queue.dart", "line": 32, "confidence": "resolved"},
     {"method": "QUERY", "path": "viewer", "file": "lib/request_queue.dart", "line": 55, "confidence": "resolved", "via": ["Requests.viewer", "QueuedRequest", "RequestSender.send", "GraphQLMixin.mutation"]},
     {"method": "QUERY", "path": "settings", "file": "lib/request_queue.dart", "line": 60, "confidence": "resolved"}
+  ],
+  "wrappers": [
+    {"name": "GraphQLMixin.query", "file": "lib/graphql_mixin.dart", "line": 9, "column": 33, "operations": 4},
+    {"name": "GraphQLMixin.mutation", "file": "lib/graphql_mixin.dart", "line": 15, "column": 33, "operations": 5},
+    {"name": "QueuedRequest", "file": "lib/request_queue.dart", "line": 5, "column": 3, "operations": 4},
+    {"name": "QueuedRequest.mutation", "file": "lib/request_queue.dart", "line": 7, "column": 11, "operations": 2},
+    {"name": "RequestSender.send", "file": "lib/request_queue.dart", "line": 19, "column": 16, "operations": 4},
+    {"name": "Requests.viewer", "file": "lib/request_queue.dart", "line": 40, "column": 24, "operations": 1},
+    {"name": "Requests.settings", "file": "lib/request_queue.dart", "line": 44, "column": 24, "operations": 1}
   ]
 }

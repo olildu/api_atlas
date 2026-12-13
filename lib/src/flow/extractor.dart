@@ -88,27 +88,29 @@ class _Extractor extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodDeclaration(MethodDeclaration node) =>
-      _inside(node.declaredFragment?.element, node.body, () => super.visitMethodDeclaration(node));
+      _inside(node.declaredFragment, node.body, () => super.visitMethodDeclaration(node));
 
   @override
   void visitConstructorDeclaration(ConstructorDeclaration node) =>
-      _inside(node.declaredFragment?.element, node.body, () => super.visitConstructorDeclaration(node));
+      _inside(node.declaredFragment, node.body, () => super.visitConstructorDeclaration(node));
 
   @override
   void visitFunctionDeclaration(FunctionDeclaration node) {
     if (node.parent is! CompilationUnit) return super.visitFunctionDeclaration(node);
-    _inside(node.declaredFragment?.element, node.functionExpression.body, () => super.visitFunctionDeclaration(node));
+    _inside(node.declaredFragment, node.functionExpression.body, () => super.visitFunctionDeclaration(node));
   }
 
-  void _inside(ExecutableElement? element, FunctionBody body, void Function() visit) {
+  void _inside(ExecutableFragment? fragment, FunctionBody body, void Function() visit) {
+    final element = fragment?.element;
     final outer = _executable;
     _executable = element;
     evaluator.scope = element;
     try {
-      if (element != null) {
+      if (fragment != null && element != null) {
         _recordBuilder(element, body);
         _recordOverrides(element);
         _recordMember(element);
+        _recordDeclaration(element, fragment);
       }
       visit();
     } finally {
@@ -142,6 +144,21 @@ class _Extractor extends RecursiveAstVisitor<void> {
       if (isWorkspace(overridden)) facts.overrides.putIfAbsent(idOf(overridden), () => {}).add(idOf(element));
       if (clientCallFor(overridden) != null) facts.clientOverrides.add(idOf(element));
     }
+  }
+
+  /// Notes where [element]'s name is written: the class name for a
+  /// constructor, as in `Order.fromJson`.
+  void _recordDeclaration(ExecutableElement element, ExecutableFragment fragment) {
+    final offset = switch (fragment) {
+      ConstructorFragment(:final typeNameOffset?) => typeNameOffset,
+      _ => fragment.nameOffset ?? fragment.offset,
+    };
+    final location = unit.lineInfo.getLocation(offset);
+    facts.declarations[idOf(element)] = MemberLocation(
+      file: unit.path,
+      line: location.lineNumber,
+      column: location.columnNumber,
+    );
   }
 
   /// Notes which class [element] belongs to, and what kind of class that is.

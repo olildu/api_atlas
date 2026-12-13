@@ -3,5 +3,11 @@
     {"method": "GET", "path": "/v1/orders/{id}", "file": "lib/order_repository.dart", "line": 18, "confidence": "resolved", "via": ["OrderService.fetch", "ApiClient.send"]},
     {"method": "POST", "path": "/v1/carts/{cartId}/checkout", "file": "lib/order_repository.dart", "line": 21, "confidence": "resolved", "via": ["OrderService.submit", "ApiClient.send"]},
     {"method": "DELETE", "path": "/v1/orders/{id}", "file": "lib/order_repository.dart", "line": 25, "confidence": "resolved", "via": ["OrderService.remove", "ApiClient.send"]}
+  ],
+  "wrappers": [
+    {"name": "ApiClient.send", "file": "lib/api_client.dart", "line": 13, "column": 32, "operations": 3},
+    {"name": "OrderService.fetch", "file": "lib/order_service.dart", "line": 8, "column": 32, "operations": 1},
+    {"name": "OrderService.submit", "file": "lib/order_service.dart", "line": 10, "column": 32, "operations": 1},
+    {"name": "OrderService.remove", "file": "lib/order_service.dart", "line": 13, "column": 16, "operations": 1}
   ]
 }

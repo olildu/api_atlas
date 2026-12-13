@@ -133,7 +133,7 @@ class Wrapper {
   final Template? method;
   final String client;
 
-  /// Wrappers further down, nearest first.
+  /// Ids of the wrappers further down, nearest first.
   final List<String> via;
 
   factory Wrapper.fromJson(Map<String, Object?> json) => Wrapper(
@@ -205,6 +205,10 @@ class FileFacts {
   /// Bloc's id: `context.read<OrdersBloc>()`, `BlocBuilder<OrdersBloc, ...>`.
   final blocMentions = <String, Set<String>>{};
 
+  /// Where each method, constructor and top-level function of this file is
+  /// declared, keyed by id. Used to point at wrappers.
+  final declarations = <String, MemberLocation>{};
+
   FileFacts();
 
   /// Facts saved by [toJson], read back without the analyzer.
@@ -230,6 +234,9 @@ class FileFacts {
       facts.tearOffs.add(TearOff(caller: caller, callee: callee));
     }
     facts.blocMentions.addAll(_sets(json['blocMentions']));
+    for (final MapEntry(:key, :value) in (json['declarations'] as Map<String, Object?>).entries) {
+      facts.declarations[key] = MemberLocation.fromJson(value as List);
+    }
     return facts;
   }
 
@@ -249,7 +256,23 @@ class FileFacts {
       for (final t in tearOffs) [t.caller, t.callee],
     ],
     'blocMentions': {for (final MapEntry(:key, :value) in blocMentions.entries) key: value.toList()},
+    'declarations': {for (final MapEntry(:key, :value) in declarations.entries) key: value.toJson()},
   };
+}
+
+/// Where a member's name is written.
+class MemberLocation {
+  const MemberLocation({required this.file, required this.line, required this.column});
+
+  /// Absolute path.
+  final String file;
+  final int line;
+  final int column;
+
+  factory MemberLocation.fromJson(List<Object?> json) =>
+      MemberLocation(file: json[0] as String, line: json[1] as int, column: json[2] as int);
+
+  List<Object?> toJson() => [file, line, column];
 }
 
 Map<String, Template> _templates(Object? json) => {

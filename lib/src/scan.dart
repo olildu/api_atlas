@@ -65,6 +65,7 @@ Future<Inventory> scan(
         elapsed: stopwatch.elapsed,
         filesCached: stats.filesResolved,
       ),
+      wrappers: inventory.wrappers,
       calls: inventory.calls,
     );
   }
@@ -205,6 +206,7 @@ Future<Inventory> scan(
       elapsed: stopwatch.elapsed,
       filesCached: savedFacts?.found ?? 0,
     ),
+    wrappers: solver.declaredWrappers(operations, relative: relative),
     calls: graph,
   );
   saved?.save(inventory);
