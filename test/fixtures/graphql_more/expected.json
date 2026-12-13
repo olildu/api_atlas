@@ -3,6 +3,7 @@
     {"method": "QUERY", "path": "feed", "file": "lib/widgets.dart", "line": 6, "confidence": "resolved"},
     {"method": "MUTATION", "path": "like", "file": "lib/widgets.dart", "line": 9, "confidence": "resolved"},
     {"method": "QUERY", "path": "profile", "file": "lib/widgets.dart", "line": 16, "confidence": "resolved"},
+    {"method": "QUERY", "path": "GetOrders", "file": "lib/ferry_output_dir.dart", "line": 6, "confidence": "resolved"},
     {"method": "QUERY", "path": "GetUser", "file": "lib/ferry_usage.dart", "line": 12, "confidence": "resolved"},
     {"method": "MUTATION", "path": "DeleteUser", "file": "lib/ferry_usage.dart", "line": 16, "confidence": "resolved"},
     {"method": "QUERY", "path": "GetUser", "file": "lib/ferry_usage.dart", "line": 20, "confidence": "resolved"},

@@ -156,8 +156,9 @@ String? ferryDocument(String generatedFile, String name) {
   final dir = p.dirname(generatedFile);
   final candidates = [
     p.join(dir, '$base.graphql'),
-    // ferry writes to `__generated__` beside the sources by default.
-    if (p.basename(dir) == '__generated__') p.join(p.dirname(dir), '$base.graphql'),
+    // ferry writes to a folder beside the sources: `__generated__` by
+    // default, or whatever its `output_dir` option names.
+    p.join(p.dirname(dir), '$base.graphql'),
   ];
   for (final file in candidates) {
     final parsed = _graphqlFiles.putIfAbsent(file, () {
