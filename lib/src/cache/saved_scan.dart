@@ -23,15 +23,18 @@ const _format = 1;
 class SavedScan {
   SavedScan(this.cache, Workspace workspace, {required String sdk, required int callerDepth})
     : _workspace = workspace,
-      _key = _keyOf(cache, workspace, sdk: sdk, callerDepth: callerDepth),
-      _files = sourceStamps(workspace.analysisRoots);
+      _key = '${scanKey(cache, workspace, sdk: sdk)}\ndepth $callerDepth',
+      _files = sourceStamps(watchedRoots(workspace));
 
   final ScanCache cache;
   final Workspace _workspace;
   final String _key;
   final Map<String, FileStamp> _files;
 
-  String get _name => 'scan-${_digest(_key)}';
+  String get _name => 'scan-${digest(_key)}';
+
+  /// Content hash of each source file, once [load] missed.
+  Map<String, String?> get hashes => {for (final MapEntry(:key, :value) in _files.entries) key: value.hash};
 
   /// The saved scan, or null when there is none or something changed since.
   /// Its stats keep the time the scan took when it was saved.
@@ -120,6 +123,40 @@ class FileStamp {
   List<Object?> toJson() => [size, modified, hash];
 }
 
+/// The `lib/` folders a scan reads: the workspace's own, and those of path
+/// dependencies it doesn't scan, such as a package in a sibling repository.
+/// Packages from the pub cache and the SDK only change with the package
+/// config, which is part of the key.
+List<String> watchedRoots(Workspace workspace) {
+  final roots = [...workspace.analysisRoots];
+  for (final file in settingsFiles(workspace)) {
+    if (!file.endsWith('package_config.json')) continue;
+    final Object? json;
+    try {
+      json = jsonDecode(File(file).readAsStringSync());
+    } on FileSystemException {
+      continue;
+    } on FormatException {
+      continue;
+    }
+    if (json is! Map<String, Object?> || json['packages'] is! List) continue;
+    for (final entry in (json['packages'] as List).whereType<Map<String, Object?>>()) {
+      final rootUri = entry['rootUri'];
+      // pub writes path dependencies relative to the config, everything
+      // else as an absolute URI.
+      if (rootUri is! String || Uri.parse(rootUri).hasScheme) continue;
+      final packageUri = entry['packageUri'] is String ? entry['packageUri'] as String : 'lib/';
+      final lib = p.normalize(
+        p.fromUri(
+          Directory(p.dirname(file)).uri.resolve(rootUri.endsWith('/') ? rootUri : '$rootUri/').resolve(packageUri),
+        ),
+      );
+      if (!roots.any((root) => root == lib || p.isWithin(root, lib))) roots.add(lib);
+    }
+  }
+  return roots;
+}
+
 /// The Dart and GraphQL files under [roots], which are all a scan reads.
 /// GraphQL files count because ferry's generated requests are read back to
 /// the `.graphql` documents beside them.
@@ -145,13 +182,12 @@ String? hashFile(String path) {
   }
 }
 
-String _digest(String text) => md5.convert(utf8.encode(text)).toString();
+String digest(String text) => md5.convert(utf8.encode(text)).toString();
 
 /// Everything besides the source files that a scan depends on, as text.
-String _keyOf(ScanCache cache, Workspace workspace, {required String sdk, required int callerDepth}) {
+String scanKey(ScanCache cache, Workspace workspace, {required String sdk}) {
   final lines = [
     'api_atlas ${cache.version} format $_format',
-    'depth $callerDepth',
     'root ${workspace.root}',
     for (final pkg in workspace.packages) 'package ${pkg.name} ${pkg.root} ${pkg.packagesFile ?? ''}',
     'sdk $sdk ${_read(p.join(sdk, 'version'))?.trim()}',
@@ -194,12 +230,12 @@ String _settingsHash(String file) {
   if (file.endsWith('package_config.json')) {
     try {
       final json = jsonDecode(text);
-      if (json is Map<String, Object?>) return _digest(jsonEncode({...json}..remove('generated')));
+      if (json is Map<String, Object?>) return digest(jsonEncode({...json}..remove('generated')));
     } on FormatException {
       // Hashed as it is below.
     }
   }
-  return _digest(text);
+  return digest(text);
 }
 
 String? _read(String file) {

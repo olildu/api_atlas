@@ -40,10 +40,12 @@ class ScanCache {
   final String version;
 
   /// The entry called [name], or null when there is none or it is damaged.
-  Map<String, Object?>? read(String name) {
-    final file = File(p.join(dir, '$name.json'));
+  /// A [compressed] entry is stored gzipped.
+  Map<String, Object?>? read(String name, {bool compressed = false}) {
+    final file = File(p.join(dir, _fileName(name, compressed)));
     try {
-      final json = jsonDecode(file.readAsStringSync());
+      final bytes = file.readAsBytesSync();
+      final json = jsonDecode(utf8.decode(compressed ? gzip.decode(bytes) : bytes));
       if (json is! Map<String, Object?>) return null;
       // Marks the entry as recently used, for eviction.
       file.setLastModifiedSync(DateTime.now());
@@ -57,19 +59,22 @@ class ScanCache {
 
   /// Saves [json] as the entry called [name], replacing any older one. A
   /// cache that can't be written is skipped: the scan still succeeds.
-  void write(String name, Map<String, Object?> json) {
+  void write(String name, Map<String, Object?> json, {bool compressed = false}) {
     try {
       Directory(dir).createSync(recursive: true);
       // Written beside the entry, then renamed over it, so a reader never
       // sees half an entry.
       final temp = File(p.join(dir, '$name.$pid.tmp'));
-      temp.writeAsStringSync(jsonEncode(json), flush: true);
-      temp.renameSync(p.join(dir, '$name.json'));
+      final bytes = utf8.encode(jsonEncode(json));
+      temp.writeAsBytesSync(compressed ? gzip.encode(bytes) : bytes, flush: true);
+      temp.renameSync(p.join(dir, _fileName(name, compressed)));
       _evict();
     } on FileSystemException {
       return;
     }
   }
+
+  String _fileName(String name, bool compressed) => compressed ? '$name.json.gz' : '$name.json';
 
   void _evict() {
     final entries = [

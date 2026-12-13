@@ -120,6 +120,136 @@ void main() {
     });
   });
 
+  group('saved facts', () {
+    /// Scans [fixture], applies [edit] to a copy of it, and scans again with
+    /// the cache. The result must match a scan without one.
+    Future<Inventory> afterEdit(
+      String fixture,
+      String file,
+      String Function(String source) edit, {
+      int callerDepth = 0,
+      int? expectCached,
+    }) async {
+      final app = await copyOf(fixture);
+      await _scan(app, ScanCache(cacheDir), callerDepth: callerDepth);
+      final target = File(p.join(app, 'lib', file));
+      final source = target.readAsStringSync();
+      final edited = edit(source);
+      expect(edited, isNot(source), reason: 'the edit should change $file');
+      target.writeAsStringSync(edited);
+
+      final cached = await _scan(app, ScanCache(cacheDir), callerDepth: callerDepth);
+      final uncached = await _scan(app, null, callerDepth: callerDepth);
+      expect(cached.fromCache, isFalse);
+      expect(_json(cached.inventory), _json(uncached.inventory));
+      if (expectCached != null) expect(cached.inventory.stats.filesCached, expectCached);
+      return cached.inventory;
+    }
+
+    test('an edited body is the only file resolved again', () async {
+      final inventory = await afterEdit(
+        'http_wrapper_class',
+        'order_repository.dart',
+        (s) => s.replaceFirst("'/orders/\$id'", "'/v2/orders/\$id'"),
+        expectCached: 1,
+      );
+      expect(inventory.operations.map((o) => o.path), contains('/v2/orders/{id}'));
+    });
+
+    test('a wrapper whose body changed is resolved again, its callers are not', () async {
+      final inventory = await afterEdit(
+        'http_wrapper_class',
+        'api_client.dart',
+        (s) => s.replaceFirst(r"_client.get(Uri.parse('$_base$path'))", r"_client.get(Uri.parse('$_base$path?v=1'))"),
+        expectCached: 1,
+      );
+      expect(inventory.operations.firstWhere((o) => o.path == '/orders/{id}').query, ['v']);
+    });
+
+    test('a renamed wrapper method resolves its callers again', () async {
+      final inventory = await afterEdit(
+        'http_wrapper_class',
+        'api_client.dart',
+        (s) => s.replaceFirst('Future<Map<String, dynamic>> get(', 'Future<Map<String, dynamic>> fetch('),
+        expectCached: 0,
+      );
+      expect(inventory.operations.map((o) => o.path), isNot(contains('/orders/{id}')));
+    });
+
+    test('a constant changed in another file resolves the files using it', () async {
+      final inventory = await afterEdit(
+        'const_paths',
+        'endpoints.dart',
+        (s) => s.replaceFirst("'/v2/profile'", "'/v3/profile'"),
+      );
+      expect(inventory.operations.map((o) => o.path), contains('/v3/profile'));
+    });
+
+    test('a class that stops being a Bloc changes the screens that name it', () async {
+      await afterEdit(
+        'screens',
+        'orders/orders_bloc.dart',
+        (s) => s.replaceFirst('extends Bloc<OrdersEvent, String> ', ''),
+        callerDepth: 6,
+      );
+    });
+
+    test('a path dependency outside the repository is watched too', () async {
+      final shared = Directory(p.join(temp.path, 'shared'));
+      File(p.join(shared.path, 'pubspec.yaml'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('name: shared\nenvironment:\n  sdk: ^3.6.0\n');
+      final hostFile = File(p.join(shared.path, 'lib', 'shared.dart'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync("const host = 'api.example.com';\n");
+      final app = Directory(p.join(temp.path, 'app'));
+      Directory(p.join(app.path, '.git')).createSync(recursive: true);
+      File(p.join(app.path, 'pubspec.yaml')).writeAsStringSync(
+        'name: app\nenvironment:\n  sdk: ^3.6.0\ndependencies:\n  http: ^1.2.0\n  shared:\n    path: ../shared\n',
+      );
+      File(p.join(app.path, 'lib', 'api.dart'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          "import 'package:http/http.dart';\nimport 'package:shared/shared.dart';\n\n"
+          "Future<void> users(Client client) => client.get(Uri.https(host, '/users'));\n",
+        );
+      final result = await Process.run(Platform.resolvedExecutable, [
+        'pub',
+        'get',
+        '--offline',
+      ], workingDirectory: app.path);
+      if (result.exitCode != 0) fail('dart pub get failed:\n${result.stdout}\n${result.stderr}');
+
+      expect((await loadWorkspace(app.path)).packages.map((pkg) => pkg.name), ['app']);
+      await _scan(app.path, ScanCache(cacheDir));
+      hostFile.writeAsStringSync("const host = 'api.example.org';\n");
+      final again = await _scan(app.path, ScanCache(cacheDir));
+      expect(again.fromCache, isFalse);
+      expect(again.inventory.operations.single.baseUrl, 'https://api.example.org');
+    });
+
+    test('a new file resolves everything with full keys', () async {
+      final app = await copyOf('http_wrapper_class');
+      await _scan(app, ScanCache(cacheDir));
+      File(p.join(app, 'lib', 'extra.dart')).writeAsStringSync('void extra() {}\n');
+      final again = await _scan(app, ScanCache(cacheDir));
+      expect(again.fromCache, isFalse);
+      expect(again.inventory.stats.filesCached, again.inventory.stats.filesResolved);
+    });
+
+    test('damaged facts are resolved again', () async {
+      final app = await copyOf('http_wrapper_class');
+      await _scan(app, ScanCache(cacheDir));
+      for (final entry in Directory(cacheDir).listSync().whereType<File>()) {
+        entry.writeAsStringSync(entry.path.endsWith('.gz') ? 'not gzip' : '[');
+      }
+      final again = await _scan(app, ScanCache(cacheDir));
+      expect(again.fromCache, isFalse);
+      expect(again.inventory.stats.filesCached, 0);
+      expect(again.inventory.operations, hasLength(3));
+    });
+  });
+
   test('keeps the cache under its size limit, dropping the oldest entries', () async {
     final first = await copyOf('http_direct');
     final second = await copyOf('dio');
@@ -174,12 +304,13 @@ String _json(Inventory inventory) {
   return const JsonEncoder.withIndent(' ').convert({...json, 'calls': inventory.calls?.toJson()});
 }
 
+/// Saved scans; saved facts are left out.
 List<File> _entries(String cacheDir) {
   final dir = Directory(cacheDir);
   if (!dir.existsSync()) return [];
   return [
     for (final entity in dir.listSync())
-      if (entity is File && entity.path.endsWith('.json')) entity,
+      if (entity is File && p.basename(entity.path).startsWith('scan-')) entity,
   ];
 }
 
