@@ -1,0 +1,16 @@
+name: graphql_di
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  dio: ^5.4.0
+  flutter:
+    path: ../../stubs/flutter
+  flutter_riverpod:
+    path: ../../stubs/flutter_riverpod
+  get_it: ^8.0.0
+  graphql: 5.2.0-beta.9
+  provider:
+    path: ../../stubs/provider

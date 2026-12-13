@@ -9,6 +9,7 @@ import '../clients/retrofit.dart';
 import 'evaluator.dart';
 import 'facts.dart';
 import 'ids.dart';
+import 'injection.dart';
 import 'template.dart';
 
 /// Reduces a resolved file to [FileFacts]. The AST can be dropped afterwards.
@@ -117,7 +118,7 @@ class _Extractor extends RecursiveAstVisitor<void> {
   /// Records functions and getters whose every `return` builds a value we can
   /// follow, such as `Uri apiUri(String path) => Uri.https(host, path)`.
   void _recordBuilder(ExecutableElement element, FunctionBody body) {
-    final returned = _returnedExpressions(body);
+    final returned = returnedExpressions(body);
     if (returned.isEmpty) return;
     final options = <Template>[];
     for (final expression in returned) {
@@ -243,9 +244,18 @@ class _Extractor extends RecursiveAstVisitor<void> {
   }
 
   /// `dio.options.baseUrl = ...` on a field or top-level variable sets the base
-  /// URL its calls use.
+  /// URL its calls use. `client = GraphQLClient(...)` on a client variable
+  /// adds one more value it may hold.
   @override
   void visitAssignmentExpression(AssignmentExpression node) {
+    final written = node.writeElement;
+    final assigned = written is PropertyAccessorElement ? written.variable : written;
+    if (assigned is PropertyInducingElement && isClientType(assigned.type)) {
+      final value = evaluator.eval(node.rightHandSide);
+      facts.assignments
+          .putIfAbsent(idOf(assigned), () => [])
+          .add(value ?? Template.hole(holeName(node.rightHandSide), opaque: true));
+    }
     final left = node.leftHandSide;
     if (left is PropertyAccess && left.propertyName.name == 'baseUrl') {
       final options = left.target;
@@ -269,13 +279,53 @@ class _Extractor extends RecursiveAstVisitor<void> {
   @override
   void visitMethodInvocation(MethodInvocation node) {
     _call(node, node.methodName.element, node.argumentList, receiver: node.target);
+    if (node.methodName.element case final ExecutableElement method when isGetItRegistration(method)) {
+      final id = _injectionId(Injector.getIt, node.typeArgumentTypes?.firstOrNull, node.argumentList);
+      final value = node.argumentList.arguments.where((a) => a is! NamedArgument).firstOrNull;
+      if (id != null && value != null) _register(id, value.argumentExpression);
+    }
     super.visitMethodInvocation(node);
   }
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
     _call(node, node.constructorName.element, node.argumentList);
+    // `Provider<GraphQLClient>(create: (_) => ...)` and `Provider.value(value: ...)`.
+    final type = node.staticType;
+    if (type is InterfaceType && Injector.of(type.element) == Injector.provider) {
+      final id = _injectionId(Injector.provider, type.typeArguments.firstOrNull, node.argumentList);
+      final value = node.argumentList.arguments
+          .whereType<NamedArgument>()
+          .where((a) => a.name.lexeme == 'create' || a.name.lexeme == 'value')
+          .firstOrNull;
+      if (id != null && value != null) _register(id, value.argumentExpression);
+    }
     super.visitInstanceCreationExpression(node);
+  }
+
+  String? _injectionId(Injector injector, DartType? type, ArgumentList arguments) {
+    final name = [
+      for (final a in arguments.arguments)
+        if (a is NamedArgument && a.name.lexeme == 'instanceName') evaluator.eval(a.argumentExpression),
+    ];
+    if (name.isEmpty) return injectionId(injector, type);
+    // A name only known at runtime can't be matched to a lookup.
+    if (name.single case final n? when n.isPlainText) return injectionId(injector, type, name: n.render());
+    return null;
+  }
+
+  /// Records a registration: a value, a function that builds one, or a
+  /// workspace function passed by name.
+  void _register(String id, Expression value) {
+    final e = value.unParenthesized;
+    final template = switch (e) {
+      FunctionExpression() => evaluator.result(e),
+      Identifier(element: final ExecutableElement function) when isWorkspace(function) => Template([
+        Call(idOf(function), const {}),
+      ]),
+      _ => evaluator.eval(e),
+    };
+    facts.injections.putIfAbsent(id, () => []).add(template ?? Template.hole(holeName(e), opaque: true));
   }
 
   void _call(AstNode node, Element? element, ArgumentList arguments, {Expression? receiver}) {
@@ -503,23 +553,3 @@ String? _namedSource(Expression creation, String name) => switch (creation.unPar
   ].firstOrNull,
   _ => null,
 };
-
-List<Expression> _returnedExpressions(FunctionBody body) {
-  if (body is ExpressionFunctionBody) return [body.expression];
-  if (body is! BlockFunctionBody) return const [];
-  final returns = <ReturnStatement>[];
-  body.block.accept(_ReturnCollector(returns));
-  return [for (final r in returns) ?r.expression];
-}
-
-class _ReturnCollector extends RecursiveAstVisitor<void> {
-  _ReturnCollector(this.returns);
-
-  final List<ReturnStatement> returns;
-
-  @override
-  void visitReturnStatement(ReturnStatement node) => returns.add(node);
-
-  @override
-  void visitFunctionExpression(FunctionExpression node) {}
-}

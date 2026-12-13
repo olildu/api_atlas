@@ -103,6 +103,15 @@ class FileFacts {
   /// Initializers of top-level variables and fields, keyed by id.
   final variables = <String, Template>{};
 
+  /// Values assigned to client variables after they are declared, as in
+  /// `client = GraphQLClient(...)` in a startup function, keyed by the
+  /// variable's id. Each is one alternative.
+  final assignments = <String, List<Template>>{};
+
+  /// Values registered with a dependency injection container, keyed by the
+  /// id lookups of that type use. Each registration is one alternative.
+  final injections = <String, List<Template>>{};
+
   /// Wrappers known from declarations alone, such as Retrofit interface
   /// methods, keyed by the method's id. Their URLs use [Param]s of that method.
   final declaredWrappers = <String, Wrapper>{};

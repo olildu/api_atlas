@@ -1,0 +1,9 @@
+name: provider
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    path: ../flutter

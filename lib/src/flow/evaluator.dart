@@ -1,9 +1,12 @@
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 
 import '../clients/graphql_document.dart';
 import 'ids.dart';
+import 'injection.dart';
 import 'template.dart';
 
 /// Evaluates URL expressions in one resolved file into [Template]s.
@@ -60,8 +63,12 @@ class Evaluator {
     PropertyAccess() => _member(e.target, e.propertyName.name) ?? _reference(e.propertyName.element, e),
     InstanceCreationExpression() => _creation(e),
     MethodInvocation() => _invocation(e),
+    FunctionExpressionInvocation() => _lookup(e.element, e.typeArgumentTypes, e.argumentList),
     CascadeExpression() => _cascade(e),
     AsExpression(:final expression) => eval(expression),
+    PostfixExpression(operator: Token(lexeme: '!'), :final operand) => eval(operand),
+    // `_client ??= GraphQLClient(...)` and `client = ...` give the new value.
+    AssignmentExpression(operator: Token(lexeme: '=' || '??='), :final rightHandSide) => eval(rightHandSide),
     _ => null,
   };
 
@@ -225,6 +232,12 @@ class Evaluator {
     if (_isUri(ctor.enclosingElement)) return _uri(ctor.name ?? 'new', e.argumentList);
     if (_isDio(ctor.enclosingElement)) return _dioBaseUrl(e);
     if (_isGraphqlLink(ctor.enclosingElement)) return _graphqlEndpoint(e);
+    if (isRiverpodProvider(ctor.enclosingElement)) {
+      return switch (e.argumentList.arguments.firstOrNull?.argumentExpression) {
+        final FunctionExpression create => result(create),
+        _ => null,
+      };
+    }
     if (_ferryRequest(ctor.enclosingElement) case final document?) return Template.text(document);
     return null;
   }
@@ -332,9 +345,33 @@ class Evaluator {
 
   bool _isDio(Element? type) => type?.library?.uri.toString().startsWith('package:dio/') ?? false;
 
+  /// A client looked up by type, as in `GetIt.I<GraphQLClient>()`,
+  /// `locator.get<Dio>(instanceName: 'auth')` or `context.read<GraphQLClient>()`.
+  /// It stands for whatever was registered under that type. An instance name
+  /// that isn't a constant matches no registration.
+  Template? _lookup(Element? callee, List<DartType>? types, ArgumentList args) {
+    if (callee is! ExecutableElement || !isLookup(callee)) return null;
+    final injector = Injector.of(callee)!;
+    final name = switch (_named(args.arguments, 'instanceName')) {
+      null => null,
+      final e => eval(e),
+    };
+    if (name != null && !name.isPlainText) return Template.hole('instance', opaque: true);
+    final id = injectionId(injector, types?.firstOrNull, name: name?.render());
+    return id == null ? null : Template([VarRef(id)]);
+  }
+
+  /// What a closure returns: one alternative per `return`. Null unless every
+  /// one can be followed.
+  Template? result(FunctionExpression function) => _oneOf(returnedExpressions(function.body));
+
   Template? _invocation(MethodInvocation e) {
     final callee = e.methodName.element;
     final name = e.methodName.name;
+    if (_lookup(callee, e.typeArgumentTypes, e.argumentList) case final value?) return value;
+    if (callee is ExecutableElement && isRiverpodRead(callee)) {
+      return eval(e.argumentList.arguments.firstOrNull?.argumentExpression);
+    }
     if (callee is ExecutableElement && _isUri(callee.enclosingElement)) {
       if (callee is MethodElement && !callee.isStatic) {
         return switch (name) {
@@ -440,4 +477,25 @@ String holeName(Expression e) {
   final match = RegExp(r'([A-Za-z_][A-Za-z0-9_]*)\W*$').firstMatch(e.toSource());
   final name = match?.group(1);
   return name == null || const {'true', 'false', 'null', 'this'}.contains(name) ? 'value' : name;
+}
+
+/// The expressions a function body returns, leaving out nested closures.
+List<Expression> returnedExpressions(FunctionBody body) {
+  if (body is ExpressionFunctionBody) return [body.expression];
+  if (body is! BlockFunctionBody) return const [];
+  final returns = <ReturnStatement>[];
+  body.block.accept(_ReturnCollector(returns));
+  return [for (final r in returns) ?r.expression];
+}
+
+class _ReturnCollector extends RecursiveAstVisitor<void> {
+  _ReturnCollector(this.returns);
+
+  final List<ReturnStatement> returns;
+
+  @override
+  void visitReturnStatement(ReturnStatement node) => returns.add(node);
+
+  @override
+  void visitFunctionExpression(FunctionExpression node) {}
 }

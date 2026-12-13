@@ -9,7 +9,10 @@ class Solver {
   final _calls = <CallSite>[];
   final _builders = <String, Template>{};
   final _variables = <String, Template>{};
+  final _assignments = <String, List<Template>>{};
+  final _injections = <String, List<Template>>{};
   final wrappers = <String, Wrapper>{};
+  final _declared = <String, Wrapper>{};
   final _overrides = <String, Set<String>>{};
   final _clientOverrides = <String>{};
 
@@ -21,7 +24,14 @@ class Solver {
     _calls.addAll(facts.calls);
     _builders.addAll(facts.builders);
     _variables.addAll(facts.variables);
+    for (final MapEntry(:key, :value) in facts.assignments.entries) {
+      _assignments.putIfAbsent(key, () => []).addAll(value);
+    }
+    for (final MapEntry(:key, :value) in facts.injections.entries) {
+      _injections.putIfAbsent(key, () => []).addAll(value);
+    }
     wrappers.addAll(facts.declaredWrappers);
+    _declared.addAll(facts.declaredWrappers);
     for (final MapEntry(:key, :value) in facts.overrides.entries) {
       _overrides.putIfAbsent(key, () => {}).addAll(value);
     }
@@ -76,6 +86,12 @@ class Solver {
   /// in the workspace calls it: then the request comes from outside the app
   /// (a library calling an override, say) and the call inside is all we have.
   List<Operation> operations({required String Function(String file) relative}) {
+    // Wrappers found in early rounds kept what was known then, such as a
+    // client's endpoint before the file registering it was read.
+    wrappers
+      ..clear()
+      ..addAll(_declared);
+    solve();
     final called = {
       for (final site in _calls)
         if (wrappers.containsKey(site.callee)) site.callee,
@@ -231,14 +247,18 @@ class Solver {
     },
   );
 
+  /// A variable's initializer, every value assigned to it elsewhere, and for
+  /// a client looked up by type, every registration of that type. Several
+  /// values are kept as alternatives.
   Template _variable(String id, Set<String> active) {
     if (active.contains(id)) return Template.hole(shortName(id), opaque: true);
-    final value = _variables[id];
-    if (value == null) {
+    final values = [?_variables[id], ...?_assignments[id], ...?_injections[id]];
+    if (values.isEmpty) {
       missing.add(id);
       return Template.hole(shortName(id));
     }
-    return resolve(value, {...active, id});
+    final inner = {...active, id};
+    return Template.oneOf([for (final value in values) resolve(value, inner)]);
   }
 
   /// A call to a function or getter in the workspace. When subclasses

@@ -15,6 +15,7 @@ import 'package:path/path.dart' as p;
 import 'flow/call_graph.dart';
 import 'flow/extractor.dart';
 import 'flow/facts.dart';
+import 'flow/injection.dart';
 import 'flow/solver.dart';
 import 'flow/template.dart';
 import 'inventory/inventory.dart';
@@ -89,6 +90,8 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
     }
     final names = {
       for (final id in {...solver.wrappers.keys, ...solver.missing}) shortName(id),
+      // A registration need not name the type it registers.
+      if (solver.missing.any(isInjectionId)) ...registrationNames,
     };
     pending = {...referenced.where(index.files.contains), ...index.mentioning(names)}.difference(resolved);
   }

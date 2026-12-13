@@ -1,0 +1,15 @@
+[
+  {"method": "QUERY", "path": "me", "baseUrl": "https://api.example.com/graphql", "file": "lib/users_service.dart", "line": 7, "confidence": "resolved", "via": ["GraphQLMixin.query"]},
+  {"method": "MUTATION", "path": "renameUser", "baseUrl": "https://api.example.com/graphql", "file": "lib/users_service.dart", "line": 9, "confidence": "resolved", "via": ["GraphQLMixin.mutation"]},
+  {"method": "QUERY", "path": "orders", "baseUrl": "https://api.example.com/graphql", "file": "lib/users_service.dart", "line": 11, "confidence": "resolved"},
+  {"method": "QUERY", "path": "report", "baseUrl": "https://reports.example.com/graphql", "file": "lib/users_service.dart", "line": 13, "confidence": "resolved"},
+  {"method": "QUERY", "path": "search", "baseUrl": null, "file": "lib/users_service.dart", "line": 16, "confidence": "resolved"},
+  {"method": "GET", "path": "/v1/products", "baseUrl": "https://rest.example.com", "file": "lib/rest.dart", "line": 7, "confidence": "resolved"},
+  {"method": "GET", "path": "/v1/products/{id}", "baseUrl": "https://rest.example.com", "file": "lib/rest.dart", "line": 9, "confidence": "resolved"},
+  {"method": "QUERY", "path": "products", "baseUrl": "https://provider.example.com/graphql", "file": "lib/providers.dart", "line": 16, "confidence": "resolved"},
+  {"method": "QUERY", "path": "stores", "baseUrl": "https://provider.example.com/graphql", "file": "lib/providers.dart", "line": 19, "confidence": "resolved"},
+  {"method": "QUERY", "path": "carts", "baseUrl": "https://riverpod.example.com/graphql", "file": "lib/riverpod.dart", "line": 11, "confidence": "resolved"},
+  {"method": "QUERY", "path": "wishes", "baseUrl": "https://riverpod.example.com/graphql", "file": "lib/riverpod.dart", "line": 14, "confidence": "resolved"},
+  {"method": "QUERY", "path": "reviews", "baseUrl": "https://shared.example.com/graphql", "file": "lib/startup.dart", "line": 10, "confidence": "resolved"},
+  {"method": "QUERY", "path": "tags", "baseUrl": "https://cached.example.com/graphql", "file": "lib/startup.dart", "line": 12, "confidence": "resolved"}
+]
