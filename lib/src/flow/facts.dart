@@ -80,7 +80,8 @@ class Wrapper {
   /// In terms of the wrapper's own parameters. For GraphQL, the document.
   final Template url;
 
-  /// The GraphQL endpoint, when the wrapper's client names one.
+  /// The GraphQL endpoint, when the wrapper's client names one. For a REST
+  /// wrapper, a base URL its URL is joined to once known.
   final Template? endpoint;
 
   /// Id of the request object's constructor the call goes through, if any.
@@ -109,7 +110,8 @@ class FileFacts {
   final assignments = <String, List<Template>>{};
 
   /// Values registered with a dependency injection container, keyed by the
-  /// id lookups of that type use. Each registration is one alternative.
+  /// id lookups of that type use, and the base URLs of the Chopper clients a
+  /// service is given to. Each registration is one alternative.
   final injections = <String, List<Template>>{};
 
   /// Wrappers known from declarations alone, such as Retrofit interface

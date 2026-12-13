@@ -87,7 +87,8 @@ class _Expected {
       confidence = Confidence.values.byName(json['confidence'] as String),
       via = (json['via'] as List?)?.cast<String>(),
       baseUrl = json['baseUrl'] as String?,
-      checksBaseUrl = json.containsKey('baseUrl');
+      checksBaseUrl = json.containsKey('baseUrl'),
+      query = (json['query'] as List?)?.cast<String>();
 
   final String method;
 
@@ -105,6 +106,9 @@ class _Expected {
   final String? baseUrl;
   final bool checksBaseUrl;
 
+  /// Checked only when given.
+  final List<String>? query;
+
   bool matches(Operation o) =>
       o.method == method &&
       (path == null || o.path == path) &&
@@ -112,7 +116,8 @@ class _Expected {
       o.location.line == line &&
       o.confidence == confidence &&
       (via == null || _sameList(o.via, via!)) &&
-      (!checksBaseUrl || o.baseUrl == baseUrl);
+      (!checksBaseUrl || o.baseUrl == baseUrl) &&
+      (query == null || _sameList(o.query, query!));
 
   @override
   String toString() => [
@@ -121,5 +126,6 @@ class _Expected {
     confidence.name,
     if (via != null) 'via ${via!.join(' > ')}',
     if (checksBaseUrl) 'base ${baseUrl ?? 'none'}',
+    if (query != null) 'query ${query!.join('&')}',
   ].join('  ');
 }

@@ -4,6 +4,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 
+import '../clients/chopper.dart';
 import '../clients/clients.dart';
 import '../clients/retrofit.dart';
 import 'evaluator.dart';
@@ -27,6 +28,7 @@ FileFacts extractFacts(ResolvedUnitResult unit, {required bool Function(Element)
   );
   unit.unit.accept(_Extractor(unit, facts, evaluator, isWorkspace));
   collectRetrofit(unit, facts);
+  collectChopper(unit, facts);
   return facts;
 }
 
@@ -299,6 +301,12 @@ class _Extractor extends RecursiveAstVisitor<void> {
           .where((a) => a.name.lexeme == 'create' || a.name.lexeme == 'value')
           .firstOrNull;
       if (id != null && value != null) _register(id, value.argumentExpression);
+    }
+    if (chopperClient(node) case (:final baseUrl, :final services)) {
+      final value = baseUrl == null ? Template.text('') : evaluator.evalOrHole(baseUrl);
+      for (final service in services) {
+        facts.injections.putIfAbsent(service, () => []).add(value);
+      }
     }
     super.visitInstanceCreationExpression(node);
   }

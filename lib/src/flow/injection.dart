@@ -32,7 +32,7 @@ String? injectionId(Injector container, DartType? type, {String? name}) {
   return 'di:${container.name}:${name == null ? '' : '$name@'}${idOf(type.element)}';
 }
 
-bool isInjectionId(String id) => id.startsWith('di:');
+bool isGetItId(String id) => id.startsWith('di:get_it:');
 
 /// GetIt's `registerSingleton`, `registerLazySingleton`, `registerFactory`
 /// and their variants.

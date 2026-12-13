@@ -1,0 +1,8 @@
+[
+  {"method": "GET", "path": "/v1/users", "baseUrl": "https://api.example.com", "file": "lib/api.dart", "line": 16, "confidence": "resolved", "via": ["UsersService.list"], "query": ["page", "q"]},
+  {"method": "GET", "path": "/v1/users/42", "baseUrl": "https://api.example.com", "file": "lib/api.dart", "line": 17, "confidence": "resolved", "via": ["UsersService.byId"]},
+  {"method": "POST", "path": "/v1/users", "baseUrl": "https://api.example.com", "file": "lib/api.dart", "line": 18, "confidence": "resolved", "via": ["UsersService.add"]},
+  {"method": "PUT", "path": "/v1/users/{id}", "baseUrl": "https://api.example.com", "file": "lib/api.dart", "line": 21, "confidence": "resolved", "via": ["UsersService.update"]},
+  {"method": "DELETE", "path": "/v1/users/{id}", "baseUrl": "https://api.example.com", "file": "lib/api.dart", "line": 23, "confidence": "resolved", "via": ["UsersService.remove"]},
+  {"method": "GET", "path": "/orders/{id}", "baseUrl": null, "file": "lib/orders.dart", "line": 3, "confidence": "resolved", "via": ["OrdersService.order"]}
+]

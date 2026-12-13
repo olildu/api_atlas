@@ -217,14 +217,19 @@ class Solver {
     }
     final wrapper = wrappers[site.callee];
     if (wrapper == null) return null;
-    final url = wrapper.url.substitute(env);
+    var url = wrapper.url.substitute(env);
+    var endpoint = wrapper.endpoint?.substitute(env);
+    if (wrapper.client != 'graphql' && endpoint != null) {
+      url = _withBase(resolve(endpoint), url);
+      endpoint = null;
+    }
     return _Request(
       url: url,
       method: wrapper.method?.substitute(env),
       client: wrapper.client,
       via: [site.calleeName, ...wrapper.via],
       urlSource: _sourceOfParam(site, wrapper.url),
-      endpoint: wrapper.endpoint?.substitute(env),
+      endpoint: endpoint,
       requestObject: wrapper.requestObject,
     );
   }
@@ -373,6 +378,18 @@ class _Request {
   final Template? endpoint;
 
   final String? requestObject;
+}
+
+/// [url] after [base], with one slash between them, when [base] has known
+/// text and [url] isn't a full URL itself.
+Template _withBase(Template base, Template url) {
+  if (!base.parts.any((p) => p is Text) || _isAbsolute(url)) return url;
+  final baseSlash = base.render().endsWith('/');
+  if (url.compact.parts case [Text(:final value), ...final rest] when baseSlash && value.startsWith('/')) {
+    return base + Template([Text(value.substring(1)), ...rest]);
+  }
+  if (!baseSlash && !url.render().startsWith('/') && !url.isEmpty) return base + Template.text('/') + url;
+  return base + url;
 }
 
 bool _isAbsolute(Template url) => url.parts.firstOrNull is Text && _absolute.hasMatch((url.parts.first as Text).value);

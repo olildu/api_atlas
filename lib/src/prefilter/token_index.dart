@@ -17,6 +17,7 @@ class TokenIndex {
     'package:http/',
     'package:dio/',
     'package:retrofit/',
+    'package:chopper/',
     'package:graphql/',
     'package:graphql_flutter/',
     'package:ferry/',

@@ -91,7 +91,7 @@ Future<Inventory> scan(Workspace workspace, {void Function(String status)? onPro
     final names = {
       for (final id in {...solver.wrappers.keys, ...solver.missing}) shortName(id),
       // A registration need not name the type it registers.
-      if (solver.missing.any(isInjectionId)) ...registrationNames,
+      if (solver.missing.any(isGetItId)) ...registrationNames,
     };
     pending = {...referenced.where(index.files.contains), ...index.mentioning(names)}.difference(resolved);
   }
@@ -181,12 +181,16 @@ List<String> _analyzedFiles(AnalysisContext context, Workspace workspace) {
 
   return [
     for (final file in context.contextRoot.analyzedFiles())
-      if (file.endsWith('.dart') && !file.endsWith('.freezed.dart') && !isExcluded(file) && !_isRetrofitOutput(file))
+      if (file.endsWith('.dart') &&
+          !file.endsWith('.freezed.dart') &&
+          !file.endsWith('.chopper.dart') &&
+          !isExcluded(file) &&
+          !_isRetrofitOutput(file))
         file,
   ];
 }
 
-/// Retrofit's generated clients only repeat what the annotated interface
+/// Retrofit's and Chopper's generated clients only repeat what the annotated interface
 /// already says, through `fetch` calls we can't follow.
 bool _isRetrofitOutput(String file) =>
     file.endsWith('.g.dart') && File(file).readAsStringSync().contains('RetrofitGenerator');
