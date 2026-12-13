@@ -81,6 +81,8 @@ class UsageCommand extends Command<int> implements Documented {
             '`... on Type`, and only fields selected on `User` match.',
         "Calls whose URL is only known at runtime, and GraphQL documents that couldn't be read in full, can't "
             'be ruled out; they are counted on the last line.',
+        'The `--json` output, for a target and for `--unused`, is described by the JSON Schema in '
+            '[`doc/schemas/usage.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/usage.schema.json).',
       ]),
       DocGuide('Released versions', [
         '`--refs v1.40,v1.41` scans the project at each git ref as well, the same way `diff` does, and shows '

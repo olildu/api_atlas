@@ -69,7 +69,7 @@ When stdout is not a terminal, as in a pipe or with `-o`, the list is flat inste
 
 ### Other formats
 
-`--json` prints every call with its client, enclosing member, full wrapper chain and a confidence level: `resolved`, `inferred` (a wrapper was assumed to pass the URL through unchanged) or `heuristic`. The top-level `schema` number changes when the format changes in a way that could break a reader.
+`--json` prints every call with its client, enclosing member, full wrapper chain and a confidence level: `resolved`, `inferred` (a wrapper was assumed to pass the URL through unchanged) or `heuristic`. The top-level `schema` number changes when the format changes in a way that could break a reader. The format is described by the JSON Schema in [`doc/schemas/list.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/list.schema.json); every other `--json` output embeds operations in the same shape, from [`doc/schemas/operation.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/operation.schema.json).
 
 `--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and methods. Calls without a known base URL are grouped as `(relative)`, and calls through a backend SDK as `(supabase)`, `(firestore)` or `(functions)`.
 
@@ -136,6 +136,8 @@ By default only calls to the hosts named in the spec's `servers` are checked; ca
 
 Calls whose method or path couldn't be worked out are listed under `Couldn't check` and never fail the run. Supabase, Firestore and Cloud Functions calls are not in an OpenAPI spec and are skipped.
 
+The `--json` output, with the GraphQL results under `graphql`, is described by the JSON Schema in [`doc/schemas/check.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/check.schema.json).
+
 <a id="cmd-diff"></a>
 
 ## api_atlas diff: See what changed since a git ref
@@ -181,6 +183,8 @@ Changed
 Calls are matched by method and path, not by line, so moving code around is not a change. A call removed and another added in the same function count as one changed call, as in the example above, where an uncommitted edit moved one path from `/v1` to `/v2` and added a cancel call. A base URL that changes from one known host to another is also a change.
 
 `--md` prints a table for a pull request comment, and nothing at all when no call changed, so an empty file means there is nothing to post.
+
+The `--json` output is described by the JSON Schema in [`doc/schemas/diff.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/diff.schema.json).
 
 ### How the base is scanned
 
@@ -235,6 +239,8 @@ A GraphQL target is a field. `User.email` names a type and a field; `me.email` a
 Without a schema, `User.email` matches any field named `email`, and the output says so. With `--graphql-schema`, each operation is walked through the schema, following fragments and `... on Type`, and only fields selected on `User` match.
 
 Calls whose URL is only known at runtime, and GraphQL documents that couldn't be read in full, can't be ruled out; they are counted on the last line.
+
+The `--json` output, for a target and for `--unused`, is described by the JSON Schema in [`doc/schemas/usage.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/usage.schema.json).
 
 ### Released versions
 
@@ -312,7 +318,7 @@ Cubit methods called directly from a widget are followed like any other call. A 
 
 The usual scan resolves only the files that touch an HTTP client. This command also resolves the files that name a member on the way up, a few rounds at a time, so it takes longer than `list` on a large app.
 
-`--json` prints each screen with its file and calls; each call has the fields `list --json` gives it plus `through`, the members from the screen down to the call. Calls that reach no screen are under `unreached`.
+`--json` prints each screen with its file and calls; each call has the fields `list --json` gives it plus `through`, the members from the screen down to the call. Calls that reach no screen are under `unreached`. The JSON Schema is in [`doc/schemas/screens.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/screens.schema.json).
 
 <a id="cmd-lint"></a>
 
@@ -403,6 +409,8 @@ Put `// api_atlas: ignore` at the end of the line, or on the line above, to leav
 
 `--fail-on` sets how severe a finding has to be to fail the run: `error` (the default), `warning` or `info`. The example above is from the `test/fixtures/lint` package in the repository.
 
+The `--json` output is described by the JSON Schema in [`doc/schemas/lint.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/lint.schema.json).
+
 <a id="cmd-privacy"></a>
 
 ## api_atlas privacy: Start on the store privacy forms
@@ -456,7 +464,7 @@ Each known package has a vendor and what it usually collects, such as app intera
 
 ### Formats
 
-`--md` writes a report to work from: a table per third-party host with every call, the SDKs, the first-party hosts and a short checklist of what a scan cannot answer. `--json` has the same content under a `schema` number.
+`--md` writes a report to work from: a table per third-party host with every call, the SDKs, the first-party hosts and a short checklist of what a scan cannot answer. `--json` has the same content under a `schema` number, described by the JSON Schema in [`doc/schemas/privacy.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/privacy.schema.json).
 
 <a id="cmd-export"></a>
 

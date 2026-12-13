@@ -88,7 +88,7 @@ Scanned 14 files in 0.8 s.''',
             'on a large app.',
         '`--json` prints each screen with its file and calls; each call has the fields `list --json` gives it '
             'plus `through`, the members from the screen down to the call. Calls that reach no screen are under '
-            '`unreached`.',
+            '`unreached`. The JSON Schema is in [`doc/schemas/screens.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/screens.schema.json).',
       ]),
     ],
   );

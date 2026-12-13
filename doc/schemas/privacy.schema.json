@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/olildu/api_atlas/main/doc/schemas/privacy.schema.json",
+  "title": "api_atlas privacy --json",
+  "type": "object",
+  "required": ["schema", "root", "thirdParty", "firstParty", "sdks"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "root": { "type": "string" },
+    "thirdParty": { "type": "array", "items": { "$ref": "#/$defs/host" } },
+    "firstParty": { "type": "array", "items": { "$ref": "#/$defs/host" } },
+    "sdks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["package", "collects", "direct"],
+        "additionalProperties": false,
+        "properties": {
+          "package": { "type": "string" },
+          "vendor": { "type": "string" },
+          "collects": { "type": "array", "items": { "type": "string" } },
+          "direct": { "type": "boolean" },
+          "declaredIn": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "host": {
+      "type": "object",
+      "required": ["host", "methods", "calls"],
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string",
+          "description": "Host name, a placeholder such as {baseUrl}, a note such as Base URL set at runtime, or the SDK: Supabase, Firestore, Cloud Functions."
+        },
+        "vendor": { "type": "string" },
+        "firstParty": { "type": "string", "description": "Why the host counts as the app's own." },
+        "excluded": { "const": true },
+        "methods": { "type": "array", "items": { "type": "string" } },
+        "calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["method", "path", "location"],
+            "additionalProperties": false,
+            "properties": {
+              "method": { "type": "string" },
+              "path": { "type": "string" },
+              "baseUrl": { "type": "string" },
+              "location": { "type": "string", "description": "path:line" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

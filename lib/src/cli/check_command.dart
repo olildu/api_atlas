@@ -103,6 +103,8 @@ class CheckCommand extends Command<int> implements Documented {
             'or the wrong ones. Calls whose base URL is not known are always checked.',
         "Calls whose method or path couldn't be worked out are listed under `Couldn't check` and never fail "
             'the run. Supabase, Firestore and Cloud Functions calls are not in an OpenAPI spec and are skipped.',
+        'The `--json` output, with the GraphQL results under `graphql`, is described by the JSON Schema in '
+            '[`doc/schemas/check.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/check.schema.json).',
       ]),
     ],
   );

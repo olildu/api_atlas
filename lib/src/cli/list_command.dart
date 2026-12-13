@@ -76,7 +76,10 @@ Scanned 1 file in 0.5 s.''',
         '`--json` prints every call with its client, enclosing member, full wrapper chain and a confidence '
             'level: `resolved`, `inferred` (a wrapper was assumed to pass the URL through unchanged) or '
             '`heuristic`. The top-level `schema` number changes when the format changes in a way that could '
-            'break a reader.',
+            'break a reader. The format is described by the JSON Schema in '
+            '[`doc/schemas/list.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/list.schema.json); every other '
+            '`--json` output embeds operations in the same shape, from '
+            '[`doc/schemas/operation.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/operation.schema.json).',
         '`--md` prints a Markdown table, and `--hosts` prints one line per host with its call count and '
             'methods. Calls without a known base URL are grouped as `(relative)`, and calls through a backend '
             'SDK as `(supabase)`, `(firestore)` or `(functions)`.',

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/olildu/api_atlas/main/doc/schemas/list.schema.json",
+  "title": "api_atlas list --json",
+  "type": "object",
+  "required": ["schema", "root", "stats", "operations"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "root": { "type": "string", "description": "Absolute path of the scanned project." },
+    "stats": {
+      "type": "object",
+      "required": ["files", "filesResolved", "rounds", "wrappers", "elapsedMs"],
+      "additionalProperties": false,
+      "properties": {
+        "files": { "type": "integer", "minimum": 0 },
+        "filesResolved": { "type": "integer", "minimum": 0 },
+        "rounds": { "type": "integer", "minimum": 0 },
+        "wrappers": { "type": "integer", "minimum": 0 },
+        "elapsedMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "operations": { "$ref": "operation.schema.json#/$defs/operations" }
+  }
+}

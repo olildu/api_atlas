@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/olildu/api_atlas/main/doc/schemas/check.schema.json",
+  "title": "api_atlas check --json",
+  "description": "The OpenAPI fields are present with --openapi, and graphql with --graphql-schema.",
+  "type": "object",
+  "required": ["schema", "root"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "root": { "type": "string" },
+    "spec": { "type": "string", "description": "The OpenAPI file, as given." },
+    "checked": { "type": "integer", "minimum": 0 },
+    "matched": { "type": "integer", "minimum": 0 },
+    "notInSpec": { "$ref": "operation.schema.json#/$defs/operations" },
+    "methodMismatch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["operation", "allowed"],
+        "additionalProperties": false,
+        "properties": {
+          "operation": { "$ref": "operation.schema.json" },
+          "allowed": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "unused": {
+      "type": "array",
+      "description": "Spec operations the app never calls.",
+      "items": {
+        "type": "object",
+        "required": ["method", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "method": { "type": "string" },
+          "path": { "type": "string" }
+        }
+      }
+    },
+    "unchecked": { "$ref": "operation.schema.json#/$defs/operations" },
+    "external": { "$ref": "operation.schema.json#/$defs/operations" },
+    "graphql": {
+      "type": "object",
+      "required": ["schemaFile", "checked", "matched", "unknownFields", "unserved", "unused", "partlyChecked", "unchecked"],
+      "additionalProperties": false,
+      "properties": {
+        "schemaFile": { "type": "string", "description": "The GraphQL schema file, as given." },
+        "checked": { "type": "integer", "minimum": 0 },
+        "matched": { "type": "integer", "minimum": 0 },
+        "unknownFields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["operation", "path", "type", "field"],
+            "additionalProperties": false,
+            "properties": {
+              "operation": { "$ref": "operation.schema.json" },
+              "path": { "type": "string", "description": "Dotted path of the field, such as users.email." },
+              "type": { "type": "string" },
+              "field": { "type": "string" }
+            }
+          }
+        },
+        "unserved": { "$ref": "operation.schema.json#/$defs/operations" },
+        "unused": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Root fields no operation selects."
+        },
+        "partlyChecked": { "$ref": "operation.schema.json#/$defs/operations" },
+        "unchecked": { "$ref": "operation.schema.json#/$defs/operations" }
+      }
+    }
+  }
+}

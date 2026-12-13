@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/olildu/api_atlas/main/doc/schemas/screens.schema.json",
+  "title": "api_atlas screens --json",
+  "type": "object",
+  "required": ["schema", "root", "screens", "unreached"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "root": { "type": "string" },
+    "screens": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "kind", "file", "calls"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "kind": { "enum": ["widget", "bloc"] },
+          "file": { "type": "string" },
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "operation.schema.json#/$defs/fields",
+              "required": ["through"],
+              "properties": {
+                "through": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "Members between the screen and the call."
+                }
+              },
+              "unevaluatedProperties": false
+            }
+          }
+        }
+      }
+    },
+    "unreached": { "$ref": "operation.schema.json#/$defs/operations" }
+  }
+}

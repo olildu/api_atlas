@@ -80,7 +80,8 @@ A starting point for the store privacy forms, not legal advice. --md for a repor
       DocGuide('Formats', [
         '`--md` writes a report to work from: a table per third-party host with every call, the SDKs, the '
             'first-party hosts and a short checklist of what a scan cannot answer. `--json` has the same content '
-            'under a `schema` number.',
+            'under a `schema` number, described by the JSON Schema in '
+            '[`doc/schemas/privacy.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/privacy.schema.json).',
       ]),
     ],
   );

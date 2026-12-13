@@ -121,6 +121,8 @@ Info  1
             'to be silenced.',
         '`--fail-on` sets how severe a finding has to be to fail the run: `error` (the default), `warning` or '
             '`info`. The example above is from the `test/fixtures/lint` package in the repository.',
+        'The `--json` output is described by the JSON Schema in '
+            '[`doc/schemas/lint.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/lint.schema.json).',
       ]),
     ],
   );

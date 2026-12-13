@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/olildu/api_atlas/main/doc/schemas/operation.schema.json",
+  "title": "api_atlas operation",
+  "description": "One place in the code that sends a request to a backend. Every other api_atlas JSON output embeds it.",
+  "$ref": "#/$defs/fields",
+  "unevaluatedProperties": false,
+  "$defs": {
+    "fields": {
+      "description": "The properties of an operation, for schemas that add their own next to them.",
+      "type": "object",
+      "required": ["method", "path", "client", "location", "confidence"],
+      "properties": {
+        "method": {
+          "type": "string",
+          "description": "Upper-case HTTP method, or ? when unknown. GraphQL: QUERY, MUTATION or SUBSCRIPTION. SDK calls: SELECT, INSERT, UPDATE, DELETE, UPSERT, RPC, INVOKE (Supabase), GET, SET, UPDATE, DELETE, ADD (Firestore), CALL (Cloud Functions) and LISTEN for a stream of changes."
+        },
+        "path": {
+          "type": "string",
+          "description": "Path template such as /users/{id}; empty when nothing about it is known. GraphQL: the operation name, or its top-level fields joined with commas. SDK calls: the table, Firestore path or function name."
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Base URL, or the GraphQL endpoint. Absent when the code doesn't show it."
+        },
+        "client": {
+          "enum": ["http", "dio", "dart:io", "chopper", "graphql", "supabase", "firestore", "functions"]
+        },
+        "location": { "$ref": "#/$defs/location" },
+        "enclosing": {
+          "type": "string",
+          "description": "Class.method or function that contains the call."
+        },
+        "via": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Wrappers the call goes through, starting with the one called here."
+        },
+        "confidence": { "enum": ["resolved", "inferred", "heuristic"] },
+        "expression": {
+          "type": "string",
+          "description": "Source of the URL argument, for heuristic operations."
+        },
+        "fields": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "GraphQL: the fields the operation selects at the top level."
+        },
+        "document": {
+          "type": "string",
+          "description": "GraphQL: the document without comments, whitespace collapsed."
+        },
+        "query": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Names of the query parameters the URL is known to carry."
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "required": ["path", "line", "column"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative to the scanned root, or a package: URI for a package from the pub cache."
+        },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "items": { "$ref": "#" }
+    }
+  }
+}

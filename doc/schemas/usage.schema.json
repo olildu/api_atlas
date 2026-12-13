@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/olildu/api_atlas/main/doc/schemas/usage.schema.json",
+  "title": "api_atlas usage --json",
+  "description": "Who uses a target, or with --unused, the schema fields nothing selects.",
+  "oneOf": [{ "$ref": "#/$defs/target" }, { "$ref": "#/$defs/unused" }],
+  "$defs": {
+    "target": {
+      "type": "object",
+      "required": ["schema", "root", "target", "kind", "used", "scans"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": 1 },
+        "root": { "type": "string" },
+        "target": { "type": "string", "description": "The target, as given." },
+        "kind": { "enum": ["rest", "graphql"] },
+        "used": { "type": "boolean" },
+        "scans": {
+          "type": "array",
+          "description": "The working tree, then each --refs ref.",
+          "items": {
+            "type": "object",
+            "required": ["ref", "used", "uses", "unread"],
+            "additionalProperties": false,
+            "properties": {
+              "ref": { "type": ["string", "null"], "description": "Null for the working tree." },
+              "used": { "type": "boolean" },
+              "uses": {
+                "type": "array",
+                "items": {
+                  "description": "An operation without document and fields, and for GraphQL the fields that matched.",
+                  "$ref": "operation.schema.json#/$defs/fields",
+                  "properties": {
+                    "matched": { "type": "array", "items": { "type": "string" } }
+                  },
+                  "unevaluatedProperties": false
+                }
+              },
+              "unread": { "$ref": "#/$defs/locations" }
+            }
+          }
+        }
+      }
+    },
+    "unused": {
+      "type": "object",
+      "required": ["schema", "root", "graphqlSchema", "refs", "unused", "unread"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": 1 },
+        "root": { "type": "string" },
+        "graphqlSchema": { "type": "string" },
+        "refs": { "type": "array", "items": { "type": "string" } },
+        "unused": {
+          "type": "object",
+          "description": "Fields nothing selects, by type.",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+        "unread": { "$ref": "#/$defs/locations" }
+      }
+    },
+    "locations": {
+      "type": "array",
+      "description": "GraphQL operations that couldn't be read in full.",
+      "items": { "$ref": "operation.schema.json#/$defs/location" }
+    }
+  }
+}

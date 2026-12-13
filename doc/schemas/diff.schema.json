@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/olildu/api_atlas/main/doc/schemas/diff.schema.json",
+  "title": "api_atlas diff --json",
+  "type": "object",
+  "required": ["schema", "added", "removed", "changed"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "added": { "$ref": "operation.schema.json#/$defs/operations" },
+    "removed": { "$ref": "operation.schema.json#/$defs/operations" },
+    "changed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["before", "after"],
+        "additionalProperties": false,
+        "properties": {
+          "before": { "$ref": "operation.schema.json" },
+          "after": { "$ref": "operation.schema.json" }
+        }
+      }
+    }
+  }
+}

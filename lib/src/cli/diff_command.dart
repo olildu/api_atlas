@@ -66,6 +66,8 @@ Changed
             'A base URL that changes from one known host to another is also a change.',
         '`--md` prints a table for a pull request comment, and nothing at all when no call changed, so an '
             'empty file means there is nothing to post.',
+        'The `--json` output is described by the JSON Schema in '
+            '[`doc/schemas/diff.schema.json`](https://github.com/olildu/api_atlas/blob/main/doc/schemas/diff.schema.json).',
       ]),
       DocGuide('How the base is scanned', [
         'The ref is checked out into a temporary git worktree, which is removed afterwards; your working '
