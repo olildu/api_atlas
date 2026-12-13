@@ -2,20 +2,20 @@
 
 ![api_atlas listing, diffing and linting a Flutter app's backend calls](https://raw.githubusercontent.com/olildu/api_atlas/main/.github/assets/demo.gif)
 
-Reads a Flutter or Dart app's source and lists every backend call it can make: HTTP method, path template, base URL, the line it's sent from, and the wrappers it goes through. GraphQL operations are listed too, by type and name. Wrappers and URL helpers are found automatically; there's nothing to configure.
+Reads a Flutter or Dart app's source and lists every backend call it can make: HTTP method, path template, base URL, the line it's sent from, and the wrappers it goes through. GraphQL operations are listed too, by type and name, and so are Supabase, Firestore and Cloud Functions calls. Wrappers, URL helpers and clients handed out by GetIt, Provider or Riverpod are followed automatically; there's nothing to configure.
 
-On every pull request it can tell you which backend calls changed, and it can check the app's calls against the backend's OpenAPI spec.
+On every pull request it can tell you which backend calls changed, flag risky ones, and check them against the backend's OpenAPI spec or GraphQL schema. There's also a [VS Code extension](https://github.com/olildu/api_atlas-vscode).
 
 Documentation: https://olildu.github.io/api_atlas/docs/
 
 ```
 $ api_atlas list ~/src/lichess-mobile
-GET     /api/account                     lib/src/model/account/account_repository.dart:34      Aggregator.readJson
+GET     https://lichess.dev/api/account  lib/src/model/account/account_repository.dart:34      Aggregator.readJson
+POST    /account/close                   lib/src/model/account/account_repository.dart:90      ClientExtension.postRead
 POST    /api/challenge/{id}/decline      lib/src/model/challenge/challenge_repository.dart:73  ClientExtension.postRead
-POST    /api/rel/block/{userId}          lib/src/model/relation/relation_repository.dart:52    ClientExtension.postRead
 ...
 
-138 operations · 4 unresolved · 31 wrappers · 536 files (515 resolved) · 2.7 s
+140 calls · 2 unresolved · 536 files in 10.5 s
 ```
 
 ## Usage
@@ -23,12 +23,12 @@ POST    /api/rel/block/{userId}          lib/src/model/relation/relation_reposit
 ```
 dart pub global activate api_atlas
 
-api_atlas list [path] [--json | --md | --hosts] [-o file]
+api_atlas list [path] [--json | --md | --hosts] [--file <file>] [-o file]
 api_atlas diff <base-ref> [path] [--json | --md] [-o file] [--fail-on-change]
-api_atlas check [path] (--openapi <spec> | --graphql-schema <schema>) [--host <host>] [--json | --md] [-o file]
+api_atlas check [path] (--openapi <spec> | --graphql-schema <schema>) [--host <host>] [--json | --md | --format github] [-o file]
 api_atlas usage <target> [path] [--graphql-schema <schema>] [--refs v1.4,v1.5] [--json]
 api_atlas screens [path] [--json] [-o file]
-api_atlas lint [path] [--fail-on error|warning|info] [--json] [-o file]
+api_atlas lint [path] [--fail-on error|warning|info] [--json | --md | --format github] [-o file]
 api_atlas privacy [path] [--json | --md] [-o file]
 api_atlas export --format http|postman|mock [path] [-o file]
 api_atlas mcp
@@ -46,7 +46,9 @@ api_atlas mcp
 
 The project has to be resolved already (`flutter pub get` or `dart pub get`); api_atlas never runs pub, builds the app or makes network calls. It analyzes with the SDK it runs on, or, as a compiled binary, with `DART_SDK`, the project's Flutter SDK, or the `dart` on `PATH`.
 
-Linked library summaries are cached in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it). The first scan of a Flutter project links the framework once; later scans reuse it. Cache that folder in CI.
+Scans are cached in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it). When nothing changed, a rerun reads the saved scan instead of the code, in well under a second; after an edit, only the files whose facts can have changed are resolved again. `diff` reuses the scan of each commit. Cache that folder in CI. `--no-cache` scans from scratch.
+
+Every `--json` output has a JSON Schema in [doc/schemas](doc/schemas/).
 
 To leave a call out, put `// api_atlas: ignore` at the end of its line or on the line above it.
 
@@ -57,6 +59,7 @@ GraphQL operations are listed by type and name, whichever way the app sends them
 - `package:graphql`'s `GraphQLClient` (`query`, `mutate`, `subscribe`, `watchQuery`, `watchMutation`);
 - `graphql_flutter`'s `Query`, `Mutation` and `Subscription` widgets and its `useQuery`/`useMutation`/`useSubscription` hooks;
 - ferry's `client.request(GGetUserReq(...))` and ferry_flutter's `Operation` widget, read from the `.graphql` file the request class was generated from;
+- graphql_codegen's generated helpers, hooks and widgets (`client.query$GetUser()`, `useQuery$GetUser`, `Query$GetUser$Widget`);
 - a plain `http` or Dio POST whose body has a `'query'` entry, when that entry is a GraphQL document or the URL names GraphQL. The URL becomes the operation's endpoint.
 
 ```
@@ -66,6 +69,10 @@ QUERY     ping            lib/direct.dart:6
 ```
 
 The method column is `QUERY`, `MUTATION` or `SUBSCRIPTION`, read from the document, and the path column is the operation name (or its top-level fields, for an anonymous operation). `--json` adds the fields as `fields`, and the base URL is the `HttpLink` endpoint when the client is built where api_atlas can see it. Documents are followed like URLs: constants, switches over constants, interpolated fragments, and wrappers such as a mixin's `query(String document)`. `check --openapi` ignores GraphQL operations; `check --graphql-schema` checks them. In `diff`, an operation whose document changed is listed as changed, with the fields it added and removed (`QUERY me: +me.email -me.name`).
+
+### Other clients
+
+Besides package:http, Dio and dart:io, api_atlas reads Retrofit `@RestApi` and Chopper `@ChopperApi` services, joined to their client's base URL. Supabase (`from('orders').select()`, `rpc`, `functions.invoke`), Firestore (`collection('users').doc(id).get()`) and Cloud Functions (`httpsCallable('name').call()`) calls are listed under `supabase`, `firestore` and `functions`, with the table, document path or function name as the path.
 
 Calls in a package from the pub cache (a git or hosted package in `include_packages`) are shown by their `package:` URI, which stays the same across cache folders and revisions.
 
@@ -161,6 +168,10 @@ The action fetches the base branch itself; `fetch-depth: 0` lets it diff against
 
 Pull requests from forks get a read-only token, so the comment is skipped with a warning; the report still goes to the job summary.
 
+## VS Code
+
+[api_atlas for VS Code](https://github.com/olildu/api_atlas-vscode) shows the calls in a tree in the Explorer, grouped by backend, with the count in the status bar and `lint` findings in the Problems panel. Download the `.vsix` from its [releases](https://github.com/olildu/api_atlas-vscode/releases) and run `code --install-extension api-atlas-0.0.1.vsix`.
+
 ## CI
 
 Without the action, the commands work in any CI once the project is resolved:
@@ -177,7 +188,7 @@ This repository's own CI (`.github/workflows/ci.yml`) runs format, analyze and t
 
 ## Accuracy
 
-Measured against hand-labelled call lists for four public apps, see `benchmark/`:
+Measured against hand-labelled call lists for seven public apps, see `benchmark/` and the [benchmark page](https://olildu.github.io/api_atlas/docs/):
 
 | App | Calls through | Recall | Precision |
 |---|---|---|---|
@@ -185,15 +196,19 @@ Measured against hand-labelled call lists for four public apps, see `benchmark/`
 | Paperless Mobile | Dio, a CRUD mixin whose path comes from a getter seven classes override | 100% (80/80) | 98.8% |
 | Superkauf | Retrofit, 10 `@RestApi` interfaces | 100% (45/45) | 100% |
 | Compass, 100 files | dart:io HttpClient behind an ApiClient | 100% (9/9) | 100% |
+| Beacon | graphql_flutter `GraphQLClient`, package:http | 100% (29/29) | 100% |
+| Codersgym | graphql_flutter behind request objects, Dio behind a NetworkService | 100% (31/31) | 93.9% |
+| Kurumi | ferry and ferry_flutter, Dio, package:http | 100% (53/53) | 100% |
 
-The extras are calls whose URL comes from a server response or the retry of a failed request; they are listed as unresolved with the code that builds the URL, never dropped.
+The extras are calls whose URL comes from a server response or the retry of a failed request, or request factories the app never calls; unresolved ones are listed with the code that builds the URL, never dropped.
 
-Speed, Lichess on an M-series Mac with the compiled binary: 2.7 s and 0.75 GB with a warm cache, 9 s and 2.1 GB on the first run.
+Speed, Lichess on an M-series Mac with the compiled binary: 10.5 s and 2.0 GB on the first run, 3.3 s and 0.76 GB once the analyzer's cache is warm, and 0.01 s when nothing changed since the last scan.
 
 ## Layout
 
 - `lib/src/flow/`: the engine. Each resolved file is reduced to call sites, URL builders and variable values; the solver finds wrappers and turns call sites into operations.
-- `lib/src/clients/`: the client APIs that actually send requests (package:http, Dio, dart:io, package:graphql), Retrofit, and the GraphQL document scanner.
+- `lib/src/clients/`: the client APIs that actually send requests (package:http, Dio, dart:io, the GraphQL clients, the backend SDKs), Retrofit and Chopper, and the GraphQL document scanner.
+- `lib/src/cache/`: saved scans and per-file facts.
 - `lib/src/workspace/`: package discovery (pub workspaces, melos, path dependencies), config and SDK lookup.
 - `lib/src/out/`, `lib/src/cli/`: output formats and the command line.
 - `test/fixtures/`: one small package per pattern, each with the operations it must produce.

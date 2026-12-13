@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.0
 
 - Scans are cached in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it). When nothing changed, a rerun reads the saved scan in well under a second; after an edit, only the files whose facts can have changed are resolved again. `diff` and `usage --refs` reuse the scan of each commit, and the MCP server reads saved scans. `--no-cache` or `API_ATLAS_NO_CACHE=1` scans from scratch. The cache is capped at 256 MB.
 - Dependency injection: a GraphQL client or Dio looked up with GetIt, Provider or Riverpod takes its endpoint or base URL from where it was registered, and a global client from every value assigned to it.
