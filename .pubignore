@@ -6,11 +6,18 @@ build/
 brag-output/
 
 # Repository-only material.
+.agents/
+.claude/
+.claude-plugin/
+.codex-plugin/
 .github/
 action.yml
 benchmark/
 docs/
+plugin.json
+server.json
 site/
+skills/
 spikes/
 test/fixtures/
 test/stubs/

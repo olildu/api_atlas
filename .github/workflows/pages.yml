@@ -9,6 +9,7 @@ on:
       - lib/src/cli/**
       - action.yml
       - README.md
+      - doc/agent-examples.md
       - CHANGELOG.md
       - .github/workflows/pages.yml
   workflow_dispatch:

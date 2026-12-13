@@ -5,6 +5,7 @@ import 'package:api_atlas/src/version.dart';
 import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
 
+import 'docs/agent_examples.dart';
 import 'docs/benchmark.dart';
 import 'docs/check.dart';
 import 'docs/extract.dart';
@@ -29,7 +30,7 @@ Future<void> main(List<String> args) async {
     return;
   }
   if (options.flag('help')) {
-    stdout.writeln('Builds the documentation site and doc/commands.md.\n\n${parser.usage}');
+    stdout.writeln('Builds the documentation site, doc/commands.md and $agentExamplesMarkdown.\n\n${parser.usage}');
     return;
   }
 
@@ -39,6 +40,11 @@ Future<void> main(List<String> args) async {
   final reference = extractReference(AtlasRunner());
   final markdown = renderCommandsMarkdown(reference);
   final committed = File(p.join(root, _commandsMarkdown));
+
+  await resolveExampleProjects(root);
+  final exampleOutputs = [for (final example in agentExamples) await runAgentExample(root, example)];
+  final examples = renderAgentExamples(exampleOutputs);
+  final committedExamples = File(p.join(root, agentExamplesMarkdown));
 
   if (options.flag('check')) {
     final results = parseBenchmark(read(_benchmarkResults));
@@ -55,6 +61,10 @@ Future<void> main(List<String> args) async {
             _ => null,
           },
       }),
+      ...examplesProblems(
+        committedExamples.existsSync() ? committedExamples.readAsStringSync() : null,
+        generated: examples,
+      ),
     ];
     if (problems.isEmpty) {
       stdout.writeln('Docs are up to date.');
@@ -85,9 +95,11 @@ Future<void> main(List<String> args) async {
       version: packageVersion,
     ),
   );
-  _write(p.join(out, 'llms.txt'), renderLlms(reference));
+  _write(p.join(out, 'llms.txt'), renderLlms(reference, exampleOutputs: exampleOutputs));
+  _write(p.join(out, 'agent-examples.md'), examples);
   _write(committed.path, markdown);
-  stdout.writeln('Wrote $out and $_commandsMarkdown.');
+  _write(committedExamples.path, examples);
+  stdout.writeln('Wrote $out, $_commandsMarkdown and $agentExamplesMarkdown.');
 }
 
 void _copyTree(String from, String to) {

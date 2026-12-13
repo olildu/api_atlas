@@ -37,7 +37,9 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'list_calls',
     description:
         'List the backend calls (REST and GraphQL) the app makes: method or operation type, URL or operation '
-        'name, file:line, and the wrapper it goes through. Filter to narrow it down.',
+        'name, file:line, and the wrapper it goes through. Use it instead of grepping for URLs to answer "what '
+        'does this app call" or "where is /orders called", and before editing an API client or repository. '
+        'Filter to narrow it down.',
     inputSchema: _schema(
       {
         'path': _path,
@@ -71,7 +73,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'call_details',
     description:
         'Everything known about the calls sent from one place: full wrapper chain, enclosing member, '
-        'confidence, the code that builds an unresolved URL, and a GraphQL document and fields.',
+        'confidence, the code that builds an unresolved URL, and a GraphQL document and fields. Use after '
+        'list_calls when you need more than its one line, such as for a call marked (unresolved).',
     inputSchema: _schema(
       {
         'path': _path,
@@ -92,7 +95,9 @@ List<McpTool> atlasTools(ProjectCache projects) => [
   ),
   McpTool(
     name: 'hosts',
-    description: 'Every host the app calls, busiest first, with call counts and methods.',
+    description:
+        'Every host the app calls, busiest first, with call counts and methods. Use for a quick overview of '
+        'which backends the app talks to.',
     inputSchema: _schema({'path': _path}, required: ['path']),
     call: (args) async => renderHosts(await projects.inventory(requireString(args, 'path'))),
   ),
@@ -100,7 +105,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'check',
     description:
         "Check the app's calls against the backend: an OpenAPI 3 / Swagger 2 spec, a GraphQL schema (SDL or "
-        'introspection JSON), or both. Reports calls and fields the backend does not serve.',
+        'introspection JSON), or both. Reports calls and fields the backend does not serve. Use after adding '
+        'or changing a call, or when the spec or schema changed.',
     inputSchema: _schema(
       {
         'path': _path,
@@ -126,7 +132,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'diff',
     description:
         'The backend calls added, changed or removed since a git ref (branch, tag or commit), including '
-        'GraphQL fields added or removed. Scans the ref in a temporary worktree.',
+        'GraphQL fields added or removed. Use when reviewing a pull request or branch that touches networking '
+        'code, or to describe its API changes. Scans the ref in a temporary worktree.',
     inputSchema: _schema(
       {
         'path': _path,
@@ -144,7 +151,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'usage',
     description:
         'Who uses an endpoint or a GraphQL field: every operation and place that calls `GET /users/{id}` or '
-        'selects `User.email`. Use before changing or removing something on the backend.',
+        'selects `User.email`. Use before removing, renaming or changing an endpoint or field, on the backend '
+        'or in the app.',
     inputSchema: _schema(
       {
         'path': _path,
@@ -176,7 +184,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'screens',
     description:
         'Which screens (widgets) lead to which backend calls, following the code up from each call through '
-        'methods, Blocs and callbacks.',
+        'methods, Blocs and callbacks. Use to answer "which screen sends this request" or "what does this '
+        'screen load".',
     inputSchema: _schema({'path': _path}, required: ['path']),
     call: (args) async =>
         renderScreens(findScreens(await projects.inventory(requireString(args, 'path'), callerDepth: screenDepth))),
@@ -185,7 +194,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'lint',
     description:
         'Network and release problems: calls in build(), calls in loops, plain http, development hosts, '
-        'secrets in URLs, the same call from many places.',
+        'secrets in URLs, the same call from many places. Use when reviewing networking code or before a '
+        'release.',
     inputSchema: _schema({'path': _path}, required: ['path']),
     call: (args) async =>
         renderLintText(lint(await projects.inventory(requireString(args, 'path'), callerDepth: buildDepth))),
@@ -194,7 +204,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'privacy',
     description:
         'Every host the app talks to, first- or third-party with the vendor, and the data-collecting SDKs it '
-        'depends on. A starting point for store privacy forms.',
+        "depends on. Use when filling Google Play's Data safety form or Apple's privacy details, or "
+        'auditing third-party traffic.',
     inputSchema: _schema({'path': _path}, required: ['path']),
     call: (args) async {
       final path = requireString(args, 'path');
@@ -205,7 +216,8 @@ List<McpTool> atlasTools(ProjectCache projects) => [
     name: 'export',
     description:
         'The calls as test material: a .http file (VS Code REST Client, JetBrains), a Postman collection, or '
-        'a Dart MockClient for tests. Returns the file contents.',
+        'a Dart MockClient for tests. Use when asked for requests to try by hand or a mock backend for '
+        'tests. Returns the file contents.',
     inputSchema: _schema(
       {
         'path': _path,

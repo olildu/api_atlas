@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.olildu/api_atlas",
+  "title": "api_atlas",
+  "description": "Every backend call a Flutter or Dart app makes, REST and GraphQL, read from its source code.",
+  "version": "0.4.0",
+  "websiteUrl": "https://github.com/olildu/api_atlas#use-with-ai-agents",
+  "repository": {
+    "url": "https://github.com/olildu/api_atlas",
+    "source": "github"
+  }
+}

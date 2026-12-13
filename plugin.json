@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "api-atlas",
+  "version": "0.4.0",
+  "description": "Every backend call a Flutter or Dart app makes, REST and GraphQL, read from its source. Ships the api_atlas skill and the api_atlas MCP server.",
+  "author": {
+    "name": "Ebin Santhosh",
+    "url": "https://github.com/olildu"
+  },
+  "homepage": "https://olildu.github.io/api_atlas/",
+  "repository": "https://github.com/olildu/api_atlas",
+  "license": "BSD-3-Clause",
+  "keywords": ["flutter", "dart", "api", "graphql", "openapi", "mcp", "skill"]
+}
