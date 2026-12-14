@@ -1,3 +1,7 @@
+## 0.5.1
+
+- Runs on Dart 3.11 and later, and on analyzer 14.5 and later (was Dart 3.13 and analyzer 14.7). Flutter 3.44 ships Dart 3.12, so api_atlas can now be added to a project on it, next to other packages built on analyzer 14. Nothing in the tool needed the newer versions; CI now runs on Dart 3.12 as well as on stable.
+
 ## 0.5.0
 
 - Scans are cached in `~/.cache/api_atlas` (`API_ATLAS_CACHE` to move it). When nothing changed, a rerun reads the saved scan in well under a second; after an edit, only the files whose facts can have changed are resolved again. `diff` and `usage --refs` reuse the scan of each commit, and the MCP server reads saved scans. `--no-cache` or `API_ATLAS_NO_CACHE=1` scans from scratch. The cache is capped at 256 MB.

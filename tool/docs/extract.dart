@@ -109,6 +109,6 @@ List<DocOption> extractOptions(ArgParser parser) => [
 String? _default(Object? value) => switch (value) {
   null || false => null,
   Iterable<Object?>(isEmpty: true) => null,
-  Iterable<Object?> values => values.join(', '),
+  final Iterable<Object?> values => values.join(', '),
   _ => '$value'.isEmpty ? null : '$value',
 };

@@ -11,12 +11,19 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest Dart pubspec.yaml allows, and the latest. Flutter 3.44
+        # ships 3.12, and on it analyzer resolves to 14.5, not the newest.
+        sdk: ['3.11.0', stable]
+    name: test (Dart ${{ matrix.sdk }})
     steps:
       - uses: actions/checkout@v4
 
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: stable
+          sdk: ${{ matrix.sdk }}
 
       - name: Dart version
         run: dart --version
@@ -24,7 +31,10 @@ jobs:
       - name: Install dependencies
         run: dart pub get
 
+      # Each Dart release formats a little differently: stable is the one
+      # the code is formatted with.
       - name: Check formatting
+        if: matrix.sdk == 'stable'
         run: dart format --output=none --set-exit-if-changed lib bin tool test/*.dart benchmark/*.dart
 
       - name: Analyze

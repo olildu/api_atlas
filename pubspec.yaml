@@ -1,6 +1,6 @@
 name: api_atlas
 description: Lists every REST and GraphQL call a Flutter or Dart app makes, by reading its source. Diffs them per pull request, lints them and checks them against an OpenAPI spec.
-version: 0.5.0
+version: 0.5.1
 homepage: https://olildu.github.io/api_atlas/
 documentation: https://olildu.github.io/api_atlas/docs/
 repository: https://github.com/olildu/api_atlas
@@ -13,10 +13,10 @@ topics:
   - static-analysis
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.11.0
 
 dependencies:
-  analyzer: ^14.7.0
+  analyzer: '>=14.5.0 <15.0.0'
   args: ^2.7.0
   crypto: ^3.0.6
   glob: ^2.2.0
