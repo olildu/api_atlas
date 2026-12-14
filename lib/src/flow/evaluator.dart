@@ -517,8 +517,10 @@ class Evaluator {
   /// `'https://{lang}.example.com'.replaceFirst('{lang}', code)` with a
   /// literal pattern found in the text puts `code` in its place.
   Template? _replace(MethodInvocation e, {required bool all}) {
-    if (e.argumentList.arguments case [SimpleStringLiteral(value: final pattern), final Expression replacement]
-        when pattern.isNotEmpty) {
+    if (e.argumentList.arguments case [
+      SimpleStringLiteral(value: final pattern),
+      final Expression replacement,
+    ] when pattern.isNotEmpty) {
       final target = eval(e.target);
       return target == null ? null : _replaced(target, pattern, replacement, all: all);
     }

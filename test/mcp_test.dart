@@ -98,10 +98,9 @@ void main() {
       await tool(tools, 'hosts').call({'path': project.path});
       expect(scans, 1);
 
-      final file = Directory(p.join(project.path, 'lib'))
-          .listSync()
-          .whereType<File>()
-          .firstWhere((f) => f.path.endsWith('.dart'));
+      final file = Directory(
+        p.join(project.path, 'lib'),
+      ).listSync().whereType<File>().firstWhere((f) => f.path.endsWith('.dart'));
       file.setLastModifiedSync(DateTime.now().add(const Duration(seconds: 5)));
       await tool(tools, 'list_calls').call({'path': project.path});
       expect(scans, 2);

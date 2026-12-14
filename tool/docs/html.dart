@@ -160,9 +160,8 @@ String markdownBlocks(String markdown) {
 }
 
 /// Escapes [text] and turns `code` and [links](url) into HTML.
-String inline(String text) =>
-    escape(text)
-        .replaceAllMapped(RegExp(r'`([^`]+)`'), (m) => '<code>${m[1]}</code>')
-        .replaceAllMapped(RegExp(r'\[([^\]]+)\]\(([^)\s]+)\)'), (m) => '<a href="${m[2]}">${m[1]}</a>');
+String inline(String text) => escape(text)
+    .replaceAllMapped(RegExp(r'`([^`]+)`'), (m) => '<code>${m[1]}</code>')
+    .replaceAllMapped(RegExp(r'\[([^\]]+)\]\(([^)\s]+)\)'), (m) => '<a href="${m[2]}">${m[1]}</a>');
 
 String escape(String text) => const HtmlEscape(HtmlEscapeMode.element).convert(text).replaceAll('"', '&quot;');

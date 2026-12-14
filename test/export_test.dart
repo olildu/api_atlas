@@ -292,8 +292,9 @@ void main() {
     test('is formatted, analyzes cleanly and answers the calls it lists', () async {
       final dir = await Directory.systemTemp.createTemp('api_atlas_mock');
       addTearDown(() => dir.delete(recursive: true));
-      File('${dir.path}/pubspec.yaml')
-          .writeAsStringSync('name: mock_check\nenvironment:\n  sdk: ^3.7.0\ndependencies:\n  http: ^1.0.0\n');
+      File(
+        '${dir.path}/pubspec.yaml',
+      ).writeAsStringSync('name: mock_check\nenvironment:\n  sdk: ^3.7.0\ndependencies:\n  http: ^1.0.0\n');
       File('${dir.path}/lib/mock_backend.dart')
         ..createSync(recursive: true)
         ..writeAsStringSync(source);
