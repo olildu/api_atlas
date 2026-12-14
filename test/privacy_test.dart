@@ -5,7 +5,6 @@ import 'package:api_atlas/api_atlas.dart';
 import 'package:api_atlas/src/cli/console.dart';
 import 'package:api_atlas/src/cli/runner.dart';
 import 'package:api_atlas/src/out/privacy.dart';
-import 'package:api_atlas/src/out/style.dart';
 import 'package:api_atlas/src/privacy/privacy.dart';
 import 'package:api_atlas/src/privacy/vendors.dart';
 import 'package:path/path.dart' as p;

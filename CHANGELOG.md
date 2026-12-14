@@ -1,3 +1,7 @@
+## 0.6.1
+
+- The library exports the commands' text output for a person at a terminal: `renderListing` (`list`, calls grouped by backend), `renderHosts` (`list --hosts`), `renderDiffText` and `renderDiffMarkdown` (`diff`), `summaryLine`, and `Style`, which sets colour and width. A tool that wraps api_atlas can now print exactly what the CLI prints. Nothing about the output changed.
+
 ## 0.6.0
 
 - The library exports what the commands use, for a tool that wraps api_atlas: `InventoryDiff` and `scanAtRef` (`diff`), `checkContract` with `OpenApiSpec` and `checkGraphql` with `GraphqlSchema` (`check`), `lint` with `Finding` and `buildDepth` (`lint`), and `ScanCache`. Nothing else changed in them. See "As a library" in the README.
