@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_atlas/api_atlas.dart';
-import 'package:api_atlas/src/cache/scan_cache.dart';
-import 'package:api_atlas/src/diff/base_ref.dart';
 import 'package:api_atlas/src/mcp/projects.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -314,6 +312,34 @@ void main() {
       await _git(repo, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'more']);
       await scanAtRef(repo, 'HEAD', cache: ScanCache(cacheDir), onProgress: (_) => progress++);
       expect(progress, greaterThan(0));
+    });
+
+    test('a base ref scan of more packages is not read back from one of fewer', () async {
+      final repo = await copyOf('http_direct');
+      File(p.join(repo, '.gitignore')).writeAsStringSync('.dart_tool/\npubspec.lock\n');
+      await _git(repo, ['init', '--quiet']);
+      await _git(repo, ['add', '.']);
+      await _git(repo, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'base']);
+
+      var progress = 0;
+      await scanAtRef(repo, 'HEAD', cache: ScanCache(cacheDir));
+      await scanAtRef(
+        repo,
+        'HEAD',
+        cache: ScanCache(cacheDir),
+        includePackages: ['http'],
+        onProgress: (_) => progress++,
+      );
+      expect(progress, greaterThan(0), reason: 'a different set of packages is a different key');
+      progress = 0;
+      await scanAtRef(
+        repo,
+        'HEAD',
+        cache: ScanCache(cacheDir),
+        includePackages: ['http'],
+        onProgress: (_) => progress++,
+      );
+      expect(progress, 0, reason: 'the same set is read back');
     });
 
     test('the MCP server reads saved scans on a cold start', () async {

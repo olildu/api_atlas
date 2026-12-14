@@ -114,6 +114,30 @@ MCP server alone: `claude mcp add api_atlas -- api_atlas mcp`, or `{"command": "
 To point agents at it from your own repository, paste this into its `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
+## As a library
+
+Everything the commands do is in `package:api_atlas/api_atlas.dart`, for a tool that wraps api_atlas:
+
+```dart
+import 'package:api_atlas/api_atlas.dart';
+
+Future<void> main() async {
+  final workspace = await loadWorkspace('.', includePackages: ['shared_api']);
+  final head = await scan(workspace, cache: ScanCache.standard());
+  final base = await scanAtRef('.', 'origin/main', includePackages: ['shared_api']);
+  final diff = InventoryDiff.between(base, head);
+  print('${diff.added.length} added, ${diff.removed.length} removed');
+
+  final report = checkContract(head, await OpenApiSpec.load('openapi.yaml'));
+  print('${report.notInSpec.length} calls not in the spec');
+  for (final finding in lint(await scan(workspace, callerDepth: buildDepth))) {
+    print('${finding.rule}: ${finding.message}');
+  }
+}
+```
+
+`includePackages` adds to `include_packages` from `api_atlas.yaml`, so the caller decides what is scanned without writing the file. Pass the same list to `scanAtRef` as to `loadWorkspace`, so both sides of a diff cover the same packages.
+
 ## Backend calls
 - `api_atlas list` lists every REST and GraphQL call this app makes (`--json` for method, path, file:line, wrapper).
 - Before removing or renaming an endpoint or GraphQL field: `api_atlas usage 'GET /users/{id}'` or `api_atlas usage User.email`.

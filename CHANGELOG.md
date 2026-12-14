@@ -1,3 +1,8 @@
+## 0.6.0
+
+- The library exports what the commands use, for a tool that wraps api_atlas: `InventoryDiff` and `scanAtRef` (`diff`), `checkContract` with `OpenApiSpec` and `checkGraphql` with `GraphqlSchema` (`check`), `lint` with `Finding` and `buildDepth` (`lint`), and `ScanCache`. Nothing else changed in them. See "As a library" in the README.
+- `loadWorkspace(path, includePackages: [...])` adds packages to scan on top of `include_packages` in `api_atlas.yaml`, each once, so a caller decides what is scanned without writing the file. `scanAtRef` takes the same list, and a saved scan of a commit is keyed on it, so a diff covers the same packages on both sides.
+
 ## 0.5.1
 
 - Runs on Dart 3.11 and later, and on analyzer 14.5 and later (was Dart 3.13 and analyzer 14.7). Flutter 3.44 ships Dart 3.12, so api_atlas can now be added to a project on it, next to other packages built on analyzer 14. Nothing in the tool needed the newer versions; CI now runs on Dart 3.12 as well as on stable.

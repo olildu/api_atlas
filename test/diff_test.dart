@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:api_atlas/api_atlas.dart';
 import 'package:api_atlas/src/clients/graphql_document.dart';
-import 'package:api_atlas/src/diff/base_ref.dart';
-import 'package:api_atlas/src/diff/diff.dart';
 import 'package:api_atlas/src/diff/render.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';

@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:api_atlas/api_atlas.dart';
-import 'package:api_atlas/src/lint/lint.dart';
 import 'package:api_atlas/src/lint/report.dart';
 import 'package:api_atlas/src/out/github.dart';
 import 'package:path/path.dart' as p;

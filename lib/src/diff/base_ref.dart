@@ -18,18 +18,23 @@ import '../workspace/workspace.dart';
 /// analyzed at its current version.
 ///
 /// With a [cache], the scan of a commit is saved, keyed by the commit, the
-/// copied package configs and the SDK, and read back without a checkout.
+/// copied package configs, [includePackages] and the SDK, and read back
+/// without a checkout.
+///
+/// [includePackages] is passed to [loadWorkspace]: give the same list as for
+/// the scan this one is compared with, so both cover the same packages.
 Future<Inventory> scanAtRef(
   String path,
   String ref, {
   void Function(String status)? onProgress,
   ScanCache? cache,
+  List<String> includePackages = const [],
 }) async {
   final root = p.normalize(p.absolute(path));
   final gitRoot = Directory((await _git(root, ['rev-parse', '--show-toplevel'])).trim()).resolveSymbolicLinksSync();
   final commit = (await _git(root, ['rev-parse', '--verify', '--quiet', '$ref^{commit}'], what: 'resolve $ref')).trim();
   final configs = await _packageConfigs(gitRoot);
-  final key = cache == null ? null : await _savedKey(cache, root, gitRoot, commit, configs);
+  final key = cache == null ? null : await _savedKey(cache, root, gitRoot, commit, configs, includePackages);
   final name = key == null ? null : 'ref-${digest(key)}';
   if (name != null) {
     final json = cache!.read(name);
@@ -42,7 +47,7 @@ Future<Inventory> scanAtRef(
       }
     }
   }
-  final inventory = await _scanCommit(root, gitRoot, commit, ref, configs, onProgress);
+  final inventory = await _scanCommit(root, gitRoot, commit, ref, configs, onProgress, includePackages);
   if (name != null) cache!.write(name, {'key': key, 'inventory': inventory.toJson()});
   return inventory;
 }
@@ -54,6 +59,7 @@ Future<Inventory> _scanCommit(
   String ref,
   List<String> configs,
   void Function(String status)? onProgress,
+  List<String> includePackages,
 ) async {
   final temp = await Directory.systemTemp.createTemp('api_atlas_');
   final tree = p.join(temp.path, 'tree');
@@ -70,7 +76,8 @@ Future<Inventory> _scanCommit(
     if (!File(p.join(baseRoot, 'pubspec.yaml')).existsSync()) {
       return Inventory(root: root, operations: const [], stats: _noStats);
     }
-    final inventory = await scan(await loadWorkspace(baseRoot), onProgress: onProgress);
+    final workspace = await loadWorkspace(baseRoot, includePackages: includePackages);
+    final inventory = await scan(workspace, onProgress: onProgress);
     return Inventory(root: root, operations: inventory.operations, stats: inventory.stats);
   } finally {
     await Process.run(
@@ -106,10 +113,17 @@ Future<List<String>> _packageConfigs(String gitRoot) async {
 /// What the scan of [commit] depends on besides the commit itself: the
 /// package configs copied in and the SDK. Null when the current checkout
 /// can't be loaded to find the SDK; the scan is then not saved.
-Future<String?> _savedKey(ScanCache cache, String root, String gitRoot, String commit, List<String> configs) async {
+Future<String?> _savedKey(
+  ScanCache cache,
+  String root,
+  String gitRoot,
+  String commit,
+  List<String> configs,
+  List<String> includePackages,
+) async {
   final String sdk;
   try {
-    sdk = findSdk(await loadWorkspace(root));
+    sdk = findSdk(await loadWorkspace(root, includePackages: includePackages));
   } on WorkspaceException {
     return null;
   }
@@ -117,6 +131,7 @@ Future<String?> _savedKey(ScanCache cache, String root, String gitRoot, String c
     'api_atlas ${cache.version} format $cacheFormat',
     'commit $commit ${p.relative(Directory(root).resolveSymbolicLinksSync(), from: gitRoot)}',
     sdkLine(sdk),
+    if (includePackages.isNotEmpty) 'include ${([...includePackages]..sort()).join(',')}',
     for (final config in configs) 'file $config ${settingsHash(p.join(gitRoot, config))}',
   ].join('\n');
 }

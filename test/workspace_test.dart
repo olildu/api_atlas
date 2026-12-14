@@ -256,6 +256,35 @@ dev_dependencies:
       expect(workspace.ownRoots, [p.join(at('app'), 'lib')]);
     });
 
+    test('can come from the caller instead of the file', () async {
+      File(at('app/api_atlas.yaml')).deleteSync();
+      resolve('app', {
+        'app': '../',
+        'private_sdk': '../../cache/hosted/private_sdk-1.2.0/',
+        'analytics': Uri.directory(at('cache/git/analytics-abc123')).toString(),
+      });
+
+      final workspace = await loadWorkspace(at('app'), includePackages: ['analytics']);
+
+      expect(names(workspace), ['app', 'analytics']);
+      expect(workspace.config.includePackages, ['analytics']);
+    });
+
+    test('from the caller add to those in the file, each once', () async {
+      resolve('app', {
+        'app': '../',
+        'private_sdk': '../../cache/hosted/private_sdk-1.2.0/',
+        'analytics': Uri.directory(at('cache/git/analytics-abc123')).toString(),
+      });
+      write('app/api_atlas.yaml', 'include_packages:\n  - private_sdk\nexclude_hosts:\n  - example.com\n');
+
+      final workspace = await loadWorkspace(at('app'), includePackages: ['analytics', 'private_sdk']);
+
+      expect(names(workspace), ['app', 'analytics', 'private_sdk']);
+      expect(workspace.config.includePackages, ['private_sdk', 'analytics']);
+      expect(workspace.config.excludeHosts, ['example.com'], reason: 'the rest of the file is kept');
+    });
+
     test('must be dependencies of the project', () {
       resolve('app', {'app': '../', 'private_sdk': '../../cache/hosted/private_sdk-1.2.0/'});
 

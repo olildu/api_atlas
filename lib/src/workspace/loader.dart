@@ -15,13 +15,18 @@ import 'workspace.dart';
 /// path dependencies inside the same repository, and the packages named in
 /// `include_packages` in its `api_atlas.yaml`.
 ///
+/// [includePackages] adds to `include_packages` from the file, for a caller
+/// that decides what to scan without writing an `api_atlas.yaml`: a tool that
+/// wraps api_atlas, say, scanning an app with a shared package it takes from
+/// git.
+///
 /// The project must already be resolved: this reads
 /// `.dart_tool/package_config.json` and never runs `pub get`.
-Future<Workspace> loadWorkspace(String path) async {
+Future<Workspace> loadWorkspace(String path, {List<String> includePackages = const []}) async {
   final start = Pubspec.read(_findPackageRoot(p.normalize(p.absolute(path))));
   final resolutionRoot = _resolutionRoot(start);
   final packageConfig = PackageConfig.read(resolutionRoot.dir);
-  final config = _readConfig(start.dir);
+  final config = _withIncluded(_readConfig(start.dir), includePackages);
   final boundary = _repoBoundary(start.dir);
   final members = _members(start).toList();
   final siblings = _workspaceMembersByName(resolutionRoot, resolutionRoot == start ? members : null);
@@ -74,6 +79,17 @@ Pubspec _resolutionRoot(Pubspec start) {
   throw WorkspaceException(
     '${start.dir} has `resolution: workspace`, but no folder above it has a pubspec.yaml with a `workspace:` '
     'list. Add the package to its workspace root, or remove `resolution: workspace`.',
+  );
+}
+
+/// [config] with [extra] added to its `include_packages`, each name once.
+AtlasConfig _withIncluded(AtlasConfig config, List<String> extra) {
+  if (extra.isEmpty) return config;
+  return AtlasConfig(
+    includePackages: {...config.includePackages, ...extra}.toList(),
+    excludeHosts: config.excludeHosts,
+    excludePaths: config.excludePaths,
+    firstPartyHosts: config.firstPartyHosts,
   );
 }
 

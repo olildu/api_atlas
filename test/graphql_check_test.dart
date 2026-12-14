@@ -2,10 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_atlas/api_atlas.dart';
-import 'package:api_atlas/src/check/graphql_contract.dart';
 import 'package:api_atlas/src/check/graphql_report.dart';
-import 'package:api_atlas/src/check/graphql_schema.dart';
-import 'package:api_atlas/src/check/openapi.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:api_atlas/api_atlas.dart';
 import 'package:api_atlas/src/check/contract.dart';
-import 'package:api_atlas/src/check/openapi.dart';
 import 'package:api_atlas/src/check/report.dart';
 import 'package:api_atlas/src/cli/console.dart';
 import 'package:api_atlas/src/cli/runner.dart';
